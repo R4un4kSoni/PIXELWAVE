@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" shape-rendering="crispEdges">
+  <rect width="64" height="64" fill="#1b1430"/>
+  <rect y="6" width="64" height="10" fill="#3d2a4d"/>
+  <rect y="16" width="64" height="10" fill="#7a3d55"/>
+  <rect y="26" width="64" height="8" fill="#c85f55"/>
+  <rect y="34" width="64" height="6" fill="#ef9a5a"/>
+  <rect x="36" y="24" width="14" height="14" fill="#ffd98a"/>
+  <rect x="34" y="26" width="2" height="10" fill="#ffd98a"/>
+  <rect x="50" y="26" width="2" height="10" fill="#ffd98a"/>
+  <rect x="38" y="22" width="10" height="2" fill="#ffd98a"/>
+  <rect y="40" width="64" height="4" fill="#5b3a4f"/>
+  <rect y="44" width="64" height="20" fill="#2b2340"/>
+  <rect x="0" y="44" width="20" height="4" fill="#3d3052"/>
+  <rect x="44" y="44" width="20" height="4" fill="#3d3052"/>
+  <rect x="10" y="48" width="2" height="2" fill="#8a6a5c"/>
+  <rect x="16" y="46" width="2" height="2" fill="#8a6a5c"/>
+  <rect x="48" y="47" width="2" height="2" fill="#8a6a5c"/>
+  <rect x="54" y="49" width="2" height="2" fill="#8a6a5c"/>
+  <!-- wheel -->
+  <rect x="18" y="30" width="28" height="2" fill="#ffe3a3"/>
+  <rect x="18" y="40" width="28" height="2" fill="#ffe3a3"/>
+  <rect x="18" y="30" width="2" height="12" fill="#ffe3a3"/>
+  <rect x="44" y="30" width="2" height="12" fill="#ffe3a3"/>
+  <rect x="23" y="33" width="2" height="6" fill="#f2a25f"/>
+  <rect x="28" y="35" width="2" height="2" fill="#c9705a"/>
+  <rect x="32" y="36" width="2" height="2" fill="#c9705a"/>
+  <rect x="38" y="33" width="2" height="6" fill="#f2a25f"/>
+  <!-- house -->
+  <rect x="28" y="46" width="10" height="8" fill="#e6cfa9"/>
+  <rect x="31" y="48" width="4" height="3" fill="#ffe3a3"/>
+  <rect x="32" y="52" width="3" height="2" fill="#7b5138"/>
+  <rect x="26" y="44" width="14" height="2" fill="#b45a4f"/>
+  <rect x="28" y="42" width="10" height="2" fill="#b45a4f"/>
+  <rect x="30" y="40" width="6" height="2" fill="#b45a4f"/>
+</svg>
