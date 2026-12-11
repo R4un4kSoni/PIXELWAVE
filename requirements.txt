@@ -1,0 +1,5 @@
+numpy>=1.26
+dbus-next>=0.2.3
+
+# Optional: native desktop shell (QtWebEngine).
+# PySide6>=6.6

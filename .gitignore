@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# local caches / exports
+data/cache/
+data/exports/
+*.webm
+*.mp4

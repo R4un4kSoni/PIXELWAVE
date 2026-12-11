@@ -1,0 +1,17 @@
+[Unit]
+Description=PIXELWAVE local audio bridge
+Documentation=file://@ROOT@/README.md
+After=graphical-session.target pipewire.service wireplumber.service
+PartOf=graphical-session.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+WorkingDirectory=@ROOT@
+ExecStart=@PYTHON@ -m backend.main --serve --no-browser
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

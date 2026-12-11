@@ -1,0 +1,18 @@
+{
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8765
+  },
+  "audio": {
+    "rate": 44100,
+    "channels": 2,
+    "chunk": 1024
+  },
+  "visuals": {
+    "default_theme": "sunset",
+    "themes": ["sunrise", "sunset", "moon", "evening", "rainy"]
+  },
+  "metadata": {
+    "cache_ttl_hours": 168
+  }
+}

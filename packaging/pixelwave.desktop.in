@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=PIXELWAVE
+GenericName=Music Visualizer
+Comment=Pixel-art world driven by the music you are already playing
+Exec="@ROOT@/packaging/pixelwave-launch.sh"
+Icon=pixelwave
+Terminal=false
+Categories=AudioVideo;Audio;Graphics;
+Keywords=music;visualizer;pixel;spotify;audio;
+StartupNotify=true

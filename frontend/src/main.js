@@ -76,6 +76,8 @@ const state = {
   live: null,
   liveLyrics: [],
   meta: null,
+  backendOnline: null,
+  backendWarned: false,
   trackKey: '',
   lyricIndex: -1,
   artKey: '',
@@ -166,6 +168,35 @@ function showToast(message, isError = false, duration = 3600) {
   state.toastTimer = window.setTimeout(() => {
     ui.toast.hidden = true;
   }, duration);
+}
+
+function setBackendOnline(online) {
+  if (state.backendOnline === online) return;
+  state.backendOnline = online;
+  if (online) {
+    state.backendWarned = false;
+  } else if (state.view === 'app' && !state.backendWarned) {
+    state.backendWarned = true;
+    showToast(
+      'Spotify is not connected. Open PIXELWAVE from your app menu so its local bridge can read system audio.',
+      true,
+      9000
+    );
+  }
+  if (state.view === 'app') updateUI();
+}
+
+async function checkBackend() {
+  if (window.location.protocol === 'file:') {
+    setBackendOnline(false);
+    return;
+  }
+  try {
+    const response = await fetch('/api/health', { cache: 'no-store' });
+    setBackendOnline(response.ok);
+  } catch {
+    setBackendOnline(false);
+  }
 }
 
 // ------------------------------------------------------------- theme setup
@@ -271,8 +302,10 @@ async function pollNowPlaying() {
     const response = await fetch('/api/now-playing', { cache: 'no-store' });
     if (!response.ok) throw new Error('unavailable');
     const data = await response.json();
+    setBackendOnline(true);
     applyLive(data && data.title ? data : null);
   } catch {
+    setBackendOnline(false);
     applyLive(null);
   } finally {
     if (state.view === 'app') {
@@ -424,6 +457,7 @@ async function enterApp() {
       /* file:// can reject history changes */
     }
     connectAudioStream();
+    checkBackend();
     pollNowPlaying();
   });
 }
@@ -541,6 +575,12 @@ async function toggleBrowserAudio() {
     showToast('Browser audio capture stopped.');
     return;
   }
+  if (engine.mode === 'stream' && state.backendOnline !== false) {
+    showToast(
+      'System audio is already read automatically. Tab sharing is only a fallback when the local bridge is unavailable.'
+    );
+    return;
+  }
   try {
     await engine.captureSystemAudio();
     engine.onSourceEnded = () => {
@@ -575,6 +615,24 @@ function formatMeta(meta) {
 function updateUI() {
   const live = state.live;
   const theme = state.theme;
+  const offline = state.backendOnline === false && !live;
+  if (offline) {
+    setText(ui.sessionText, 'LOCAL BRIDGE OFFLINE');
+    ui.sessionStatus.classList.remove('is-live');
+    setText(ui.npSource, 'LOCAL BRIDGE OFFLINE');
+    setText(ui.npTitle, 'Spotify is not connected');
+    setText(ui.npArtist, 'Open PIXELWAVE from the app menu');
+    setText(ui.npAlbum, 'The browser alone cannot read desktop audio.');
+    ui.npAlbum.hidden = false;
+    setText(ui.npMeta, '');
+    ui.npMeta.hidden = true;
+    ui.npProgress.style.width = '0%';
+    setText(ui.npTime, '--:--');
+    setText(ui.npDuration, '--:--');
+    ui.lyricStrip.hidden = true;
+    document.body.dataset.theme = theme.id;
+    return;
+  }
   const source = audioSourceLabel();
   const player = live ? playerLabel(live.player) : '';
   const status = liveStatus();
@@ -839,6 +897,7 @@ function boot() {
 
   if (state.view === 'app') {
     connectAudioStream();
+    checkBackend();
     pollNowPlaying();
   }
 

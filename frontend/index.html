@@ -9,6 +9,7 @@
       content="PIXELWAVE — a pixel-art world shaped by the music you are already playing."
     />
     <title>PIXELWAVE</title>
+    <link rel="icon" type="image/svg+xml" href="assets/icons/pixelwave.svg" />
     <link
       rel="preload"
       href="assets/fonts/press-start-2p.ttf"
@@ -166,11 +167,13 @@
           <p class="highlight">It never plays, downloads, or uploads music.</p>
           <p>
             On Linux it watches MPRIS players such as Spotify, YouTube Music in
-            Firefox, and VLC, and listens through the PipeWire monitor. Windows
-            (GSMTC/WASAPI) and macOS (Now Playing/ScreenCaptureKit) bridges are
-            scaffolded but not bundled in this build. Metadata and lyrics are
-            optional: if a player shares nothing, the world keeps breathing on
-            its own.
+            Firefox, and VLC, and listens through the PipeWire monitor. The
+            browser page cannot inspect other apps on its own: the local
+            PIXELWAVE bridge (installed from the app menu, or started with
+            run.sh) is what reads Spotify's playback. Windows (GSMTC/WASAPI) and
+            macOS (Now Playing/ScreenCaptureKit) bridges are scaffolded but not
+            bundled in this build. Metadata and lyrics are optional: if a player
+            shares nothing, the world keeps breathing on its own.
           </p>
           <p>
             Synced lyrics are fetched on demand from LRCLIB. Nothing is stored
@@ -252,7 +255,7 @@
             <span class="key"><kbd>C</kbd></span>
             <span>
               <b>Browser audio</b>
-              <em>Optional tab/screen capture fallback</em>
+              <em>Tab capture fallback (Chromium); not needed when the local bridge runs</em>
             </span>
           </div>
           <div class="key-row">

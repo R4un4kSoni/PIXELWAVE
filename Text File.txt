@@ -1,0 +1,6 @@
+﻿Turn music into interactive visuals.
+    • Real-time audio visualization.
+    • Different visualization styles.
+    • Custom colors and effects.
+    • Export visual recordings.
+
