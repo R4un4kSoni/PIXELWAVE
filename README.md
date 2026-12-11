@@ -31,6 +31,8 @@ circular wheel. The browser share does not include track title or artist.
 - [x] 384×216 scene canvas with nearest-neighbour scaling and limited palettes
 - [x] Five environment themes, switchable live with `1`–`5`
 - [x] Audio-reactive wheel in every theme (bass ring, spectrum spokes, mid ring, core)
+- [x] Seven wheel designs, sensitivity and smoothing controls, saved browser preferences
+- [x] Browser audio level indicator, PNG snapshots and timed 15-second clips
 - [x] Beat, snare and treble particle effects
 - [x] Automatic PipeWire/PulseAudio analysis streamed over SSE (works in Firefox)
 - [x] Optional in-browser system-audio capture for Chromium-based browsers
@@ -141,7 +143,7 @@ python3 -m backend.main --lyrics "Song Title" "Artist Name"
 | Key | Action |
 | --- | --- |
 | `1`–`5` | Switch theme: Sunrise, Sunset, Moon, Evening, Rainy |
-| `P` | Cycle wheel effect: Orbit, Pulse, Helix, Halo, Cascade |
+| `P` | Cycle wheel effect: Orbit, Pulse, Helix, Halo, Cascade, Wave, Gear |
 | `Ctrl` + `/` | Open or close the keyboard-shortcuts sheet |
 | `Esc` | Close any open panel |
 | `Space` | Pause / resume the scene and signal |
@@ -153,6 +155,10 @@ python3 -m backend.main --lyrics "Song Title" "Artist Name"
 
 Shortcuts never fire while you are typing in a field. Theme changes dissolve
 between palettes and never restart audio monitoring or reset the track.
+
+Click **SET** to adjust bass and treble response, enable smoother motion, save
+a PNG still, or record a timed 15-second WebM clip. Theme, wheel design and
+visualizer settings are remembered in this browser.
 
 ### Reduced motion
 
@@ -342,6 +348,8 @@ Press `R` (or the **REC** button) to record the 384×216 scene to a WebM file at
 device, so there is no audio track to capture. A blinking **REC** chip and a
 **STOP** button show the active state, and the file downloads when recording
 stops. Nothing is saved without that explicit action.
+The **SET** panel also provides a one-click PNG snapshot and a timed 15-second
+clip option.
 
 ---
 

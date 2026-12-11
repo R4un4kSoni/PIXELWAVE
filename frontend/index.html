@@ -148,6 +148,9 @@
           >
             KEYS
           </button>
+          <button id="settings-btn" class="mini-button" type="button" title="Visualizer settings">
+            SET
+          </button>
         </div>
       </div>
     </section>
@@ -189,6 +192,32 @@
         <button id="about-visit" class="pixel-button is-primary" type="button">
           VISIT PIXELWAVE
         </button>
+      </div>
+    </div>
+
+    <div id="settings-overlay" class="overlay" hidden>
+      <div class="dialog dialog-settings" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <button class="close-btn" type="button" data-close="settings-overlay" aria-label="Close">×</button>
+        <p class="dialog-kicker">TUNING</p>
+        <h2 id="settings-title">VISUALIZER SETTINGS</h2>
+        <div class="settings-controls">
+          <label class="setting-row" for="bass-sensitivity">
+            <span><b>Bass response</b><output id="bass-value" for="bass-sensitivity">1.0×</output></span>
+            <input id="bass-sensitivity" type="range" min="0.5" max="2" step="0.1" value="1" />
+          </label>
+          <label class="setting-row" for="treble-sensitivity">
+            <span><b>Treble response</b><output id="treble-value" for="treble-sensitivity">1.0×</output></span>
+            <input id="treble-sensitivity" type="range" min="0.5" max="2" step="0.1" value="1" />
+          </label>
+          <label class="setting-toggle" for="smooth-motion">
+            <input id="smooth-motion" type="checkbox" />
+            <span><b>Smoother motion</b><em>Soften quick changes and flicker</em></span>
+          </label>
+        </div>
+        <div class="settings-actions">
+          <button id="save-image-btn" class="pixel-button" type="button">SAVE IMAGE</button>
+          <button id="clip-btn" class="pixel-button is-primary" type="button">15 SEC CLIP</button>
+        </div>
       </div>
     </div>
 
@@ -242,7 +271,7 @@
             <span class="key"><kbd>P</kbd></span>
             <span>
               <b>Wheel effect</b>
-              <em>Cycle Orbit, Pulse, Helix, Halo and Cascade</em>
+              <em>Cycle Orbit, Pulse, Helix, Halo, Cascade, Wave and Gear</em>
             </span>
           </div>
           <div class="key-row">
@@ -256,7 +285,7 @@
             <span class="key"><kbd>R</kbd></span>
             <span>
               <b>Record</b>
-              <em>Save the canvas as WebM (video only)</em>
+              <em>Record WebM here or save a 15-second clip in Settings</em>
             </span>
           </div>
           <div class="key-row">

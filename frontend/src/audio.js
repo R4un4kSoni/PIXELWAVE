@@ -43,6 +43,9 @@ export class AudioEngine {
     this.freqData = null;
     this.onSourceEnded = null;
     this.lastStreamAt = 0;
+    this.sensitivity = { bass: 1, treble: 1 };
+    this.smoothMotion = false;
+    this.signalLevel = 0;
   }
 
   get sourceLabel() {
@@ -65,14 +68,15 @@ export class AudioEngine {
     for (let i = 0; i < 64; i += 1) {
       spectrum[i] = clamp(incoming[i] || 0);
     }
-    this.state.bass = clamp(payload.bass || 0);
+    this.state.bass = clamp((payload.bass || 0) * this.sensitivity.bass);
     this.state.mid = clamp(payload.mid || 0);
-    this.state.treble = clamp(payload.treble || 0);
+    this.state.treble = clamp((payload.treble || 0) * this.sensitivity.treble);
     this.state.volume = clamp(payload.volume || 0);
     this.state.energy = clamp(payload.energy || 0);
     this.state.beat = clamp(payload.beat || 0);
     this.state.snare = clamp(payload.snare || 0);
     this.state.bpm = payload.bpm || 0;
+    this.signalLevel = this.state.volume;
 
     this.smooth.bass = this.state.bass;
     this.smooth.mid = this.state.mid;
@@ -120,7 +124,7 @@ export class AudioEngine {
     await this.ctx.resume();
     this.analyser = this.ctx.createAnalyser();
     this.analyser.fftSize = 2048;
-    this.analyser.smoothingTimeConstant = 0.72;
+    this.analyser.smoothingTimeConstant = this.smoothMotion ? 0.88 : 0.72;
     this.analyser.minDecibels = -90;
     this.analyser.maxDecibels = -10;
 
@@ -133,6 +137,7 @@ export class AudioEngine {
     this.timeData = new Uint8Array(this.analyser.fftSize);
     this.mode = 'system';
     this.energyHistory = [];
+    this.signalLevel = 0;
 
     audioTracks[0].addEventListener('ended', () => {
       this.disableSystemAudio();
@@ -145,6 +150,7 @@ export class AudioEngine {
   disableSystemAudio() {
     this._teardown();
     this.mode = 'sim';
+    this.signalLevel = 0;
   }
 
   _teardown() {
@@ -178,6 +184,7 @@ export class AudioEngine {
     if (performance.now() - this.lastStreamAt > 1500) {
       this.state.beat = Math.max(0, this.state.beat - dt * 3);
       this.state.snare = Math.max(0, this.state.snare - dt * 3);
+      this.signalLevel = Math.max(0, this.signalLevel - dt * 2);
     }
   }
 
@@ -234,13 +241,13 @@ export class AudioEngine {
       spectrum[i] = clamp(v, 0, 1);
     }
 
-    this.state.bass = this.smooth.bass;
+    this.state.bass = clamp(this.smooth.bass * this.sensitivity.bass);
     this.state.mid = this.smooth.mid;
-    this.state.treble = this.smooth.treble;
+    this.state.treble = clamp(this.smooth.treble * this.sensitivity.treble);
     this.state.volume = this.smooth.volume;
     this.state.energy = this.smooth.energy;
-    this.state.beat = Math.max(0, this.state.beat - dt * 4.2);
-    this.state.snare = Math.max(0, this.state.snare - dt * 5.5);
+    this.state.beat = Math.max(0, this.state.beat - dt * (this.smoothMotion ? 2.8 : 4.2));
+    this.state.snare = Math.max(0, this.state.snare - dt * (this.smoothMotion ? 3.5 : 5.5));
   }
 
   _updateReal(dt) {
@@ -282,7 +289,8 @@ export class AudioEngine {
       let peak = 0;
       for (let b = b0; b <= b1; b += 1) peak = Math.max(peak, bins[b]);
       const v = clamp(Math.pow(peak / 255, 0.8) * 1.35, 0, 1);
-      spectrum[i] = spectrum[i] * 0.55 + v * 0.45;
+      const history = this.smoothMotion ? 0.82 : 0.55;
+      spectrum[i] = spectrum[i] * history + v * (1 - history);
     }
 
     const energy = clamp(bass * 0.55 + mid * 0.3 + treble * 0.15);
@@ -319,18 +327,21 @@ export class AudioEngine {
       this.lastSnareAt = now;
     }
 
-    this.smooth.bass = approach(this.smooth.bass, bass, dt, 24, 9);
-    this.smooth.mid = approach(this.smooth.mid, mid, dt, 20, 8);
-    this.smooth.treble = approach(this.smooth.treble, treble, dt, 20, 8);
+    const attack = this.smoothMotion ? 9 : 24;
+    const release = this.smoothMotion ? 4 : 9;
+    this.smooth.bass = approach(this.smooth.bass, bass, dt, attack, release);
+    this.smooth.mid = approach(this.smooth.mid, mid, dt, attack, release);
+    this.smooth.treble = approach(this.smooth.treble, treble, dt, attack, release);
     this.smooth.volume = approach(this.smooth.volume, clamp(rms * 3.2), dt, 18, 6);
     this.smooth.energy = approach(this.smooth.energy, energy, dt, 18, 5);
 
-    this.state.bass = this.smooth.bass;
+    this.state.bass = clamp(this.smooth.bass * this.sensitivity.bass);
     this.state.mid = this.smooth.mid;
-    this.state.treble = this.smooth.treble;
+    this.state.treble = clamp(this.smooth.treble * this.sensitivity.treble);
+    this.signalLevel = approach(this.signalLevel, clamp(rms * 6), dt, 12, 4);
     this.state.volume = this.smooth.volume;
     this.state.energy = this.smooth.energy;
-    this.state.beat = Math.max(0, this.state.beat - dt * 4.5);
-    this.state.snare = Math.max(0, this.state.snare - dt * 6);
+    this.state.beat = Math.max(0, this.state.beat - dt * (this.smoothMotion ? 2.8 : 4.5));
+    this.state.snare = Math.max(0, this.state.snare - dt * (this.smoothMotion ? 3.5 : 6));
   }
 }

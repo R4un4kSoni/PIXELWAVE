@@ -20,6 +20,13 @@ import {
 const $ = (id) => document.getElementById(id);
 
 const params = new URLSearchParams(window.location.search);
+const PREFS_KEY = 'pixelwave.preferences.v1';
+let savedPreferences = {};
+try {
+  savedPreferences = JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {};
+} catch {
+  savedPreferences = {};
+}
 const hash = window.location.hash.replace('#', '').toLowerCase();
 const initialView = hash === 'play' || hash === 'app' || hash === 'visualizer'
   ? 'app'
@@ -27,6 +34,12 @@ const initialView = hash === 'play' || hash === 'app' || hash === 'visualizer'
 
 const engine = new AudioEngine();
 const wheel = new Wheel();
+engine.sensitivity.bass = Math.min(2, Math.max(0.5, Number(savedPreferences.bassSensitivity) || 1));
+engine.sensitivity.treble = Math.min(2, Math.max(0.5, Number(savedPreferences.trebleSensitivity) || 1));
+engine.smoothMotion = Boolean(savedPreferences.smoothMotion);
+if (Number.isInteger(savedPreferences.wheelEffect)) {
+  wheel.effectIndex = Math.min(Wheel.EFFECTS.length - 1, Math.max(0, savedPreferences.wheelEffect));
+}
 const world = new World();
 const particles = new ParticleSystem(240);
 const wipe = new PixelWipe($('pixel-wipe'));
@@ -62,6 +75,14 @@ const ui = {
   pausedChip: $('paused-chip'),
   fullscreenBtn: $('fullscreen-btn'),
   keysBtn: $('keys-btn'),
+  settingsBtn: $('settings-btn'),
+  bassSensitivity: $('bass-sensitivity'),
+  bassValue: $('bass-value'),
+  trebleSensitivity: $('treble-sensitivity'),
+  trebleValue: $('treble-value'),
+  smoothMotion: $('smooth-motion'),
+  saveImageBtn: $('save-image-btn'),
+  clipBtn: $('clip-btn'),
   toast: $('toast'),
   visitBtn: $('visit-btn'),
   aboutBtn: $('about-btn'),
@@ -71,7 +92,7 @@ const ui = {
 
 const state = {
   view: initialView,
-  theme: themeById(params.get('theme') || DEFAULT_THEME),
+  theme: themeById(params.get('theme') || savedPreferences.theme || DEFAULT_THEME),
   paused: false,
   audio: engine.state,
   live: null,
@@ -92,12 +113,34 @@ const state = {
   lastFocus: null,
   stream: null,
   pollTimer: null,
+  clipTimer: null,
+  clipRecording: false,
   reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
 };
 
 const lyricCache = new Map();
 const metaCache = new Map();
 world.reducedMotion = state.reducedMotion;
+
+function savePreferences() {
+  try {
+    localStorage.setItem(PREFS_KEY, JSON.stringify({
+      theme: state.theme.id,
+      wheelEffect: wheel.effectIndex,
+      bassSensitivity: engine.sensitivity.bass,
+      trebleSensitivity: engine.sensitivity.treble,
+      smoothMotion: engine.smoothMotion,
+    }));
+  } catch {
+    /* Preferences are optional when storage is unavailable. */
+  }
+}
+
+ui.bassSensitivity.value = String(engine.sensitivity.bass);
+ui.bassValue.value = `${engine.sensitivity.bass.toFixed(1)}×`;
+ui.trebleSensitivity.value = String(engine.sensitivity.treble);
+ui.trebleValue.value = `${engine.sensitivity.treble.toFixed(1)}×`;
+ui.smoothMotion.checked = engine.smoothMotion;
 
 const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 motionQuery.addEventListener('change', (event) => {
@@ -112,6 +155,7 @@ const recorder = new CanvasRecorder(
     ui.recordBtn.textContent = active ? 'STOP' : 'REC';
     ui.recordBtn.classList.toggle('is-recording', active);
     ui.recordBtn.setAttribute('aria-pressed', String(active));
+    ui.clipBtn.textContent = state.clipRecording && active ? 'STOP CLIP' : '15 SEC CLIP';
   },
   (blob) => {
     showToast(
@@ -241,6 +285,7 @@ function setTheme(theme) {
   applyThemeVars(theme);
   updateThemeRail();
   drawArtwork();
+  savePreferences();
 }
 
 // ----------------------------------------------------------------- artwork
@@ -548,14 +593,56 @@ function toggleFullscreen() {
 
 async function toggleRecording() {
   if (recorder.active) {
+    state.clipRecording = false;
+    clearTimeout(state.clipTimer);
+    state.clipTimer = null;
     await recorder.stop();
     return;
   }
+  state.clipRecording = false;
   try {
     recorder.start(scene, `pixelwave-${state.theme.id}`);
     showToast('Recording the canvas as WebM (video only). Press R to stop.');
   } catch (error) {
     showToast(error && error.message ? error.message : 'Recording failed.', true);
+  }
+}
+
+function saveSceneImage() {
+  try {
+    const link = document.createElement('a');
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    link.download = `pixelwave-${state.theme.id}-${stamp}.png`;
+    link.href = scene.toDataURL('image/png');
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    showToast('Scene image saved as PNG.');
+  } catch {
+    showToast('Could not save the scene image in this browser.', true);
+  }
+}
+
+function toggleShortClip() {
+  if (recorder.active) {
+    state.clipRecording = false;
+    clearTimeout(state.clipTimer);
+    state.clipTimer = null;
+    recorder.stop();
+    return;
+  }
+  try {
+    state.clipRecording = true;
+    recorder.start(scene, `pixelwave-${state.theme.id}`);
+    showToast('Recording a 15-second canvas clip.');
+    state.clipTimer = window.setTimeout(() => {
+      state.clipRecording = false;
+      state.clipTimer = null;
+      if (recorder.active) recorder.stop();
+    }, 15000);
+  } catch (error) {
+    state.clipRecording = false;
+    showToast(error && error.message ? error.message : 'Clip recording failed.', true);
   }
 }
 
@@ -634,7 +721,9 @@ function updateUI() {
 
   setText(
     ui.sessionText,
-    live ? `${status} · ${player}` : browserAudio ? 'TAB AUDIO CONNECTED' : `${source} · NO TRACK`
+    live ? `${status} · ${player}` : browserAudio
+      ? engine.signalLevel > 0.035 ? 'AUDIO RECEIVED' : 'WAITING FOR TAB AUDIO'
+      : `${source} · NO TRACK`
   );
   ui.sessionStatus.classList.toggle('is-live', Boolean((live && live.playing) || browserAudio));
 
@@ -798,6 +887,7 @@ function onKeyDown(event) {
     case 'p':
       event.preventDefault();
       showToast(`Wheel effect: ${wheel.cycleEffect()}`, false, 2400);
+      savePreferences();
       break;
     case 'c':
       event.preventDefault();
@@ -822,6 +912,24 @@ function bindEvents() {
   ui.recordBtn.addEventListener('click', toggleRecording);
   ui.fullscreenBtn.addEventListener('click', toggleFullscreen);
   ui.keysBtn.addEventListener('click', () => toggleOverlay('keys-overlay'));
+  ui.settingsBtn.addEventListener('click', () => openOverlay('settings-overlay'));
+  ui.saveImageBtn.addEventListener('click', saveSceneImage);
+  ui.clipBtn.addEventListener('click', toggleShortClip);
+  ui.bassSensitivity.addEventListener('input', () => {
+    engine.sensitivity.bass = Number(ui.bassSensitivity.value);
+    ui.bassValue.value = `${engine.sensitivity.bass.toFixed(1)}×`;
+    savePreferences();
+  });
+  ui.trebleSensitivity.addEventListener('input', () => {
+    engine.sensitivity.treble = Number(ui.trebleSensitivity.value);
+    ui.trebleValue.value = `${engine.sensitivity.treble.toFixed(1)}×`;
+    savePreferences();
+  });
+  ui.smoothMotion.addEventListener('change', () => {
+    engine.smoothMotion = ui.smoothMotion.checked;
+    if (engine.analyser) engine.analyser.smoothingTimeConstant = engine.smoothMotion ? 0.88 : 0.72;
+    savePreferences();
+  });
 
   for (const button of document.querySelectorAll('[data-close]')) {
     button.addEventListener('click', () => closeOverlay());
@@ -870,7 +978,7 @@ function renderFrame(dt, now) {
 }
 
 async function loadRemoteConfig() {
-  if (window.location.protocol === 'file:' || params.has('theme')) return;
+  if (window.location.protocol === 'file:' || params.has('theme') || savedPreferences.theme) return;
   try {
     const response = await fetch('/api/config', { cache: 'no-store' });
     if (!response.ok) return;
