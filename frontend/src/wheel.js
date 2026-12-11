@@ -5,12 +5,42 @@
 import { TAU, clamp, mix, px, disc, line, bayer, rgba } from './pixel.js';
 
 export class Wheel {
+  static EFFECTS = ['ORBIT', 'PULSE', 'HELIX', 'HALO', 'CASCADE'];
+
   constructor() {
     this.t = 0;
+    this.rotation = 0;
+    this.effectIndex = 0;
+    this.lastBeat = 0;
+    this.shockwaves = [];
   }
 
-  update(dt) {
+  get effectName() {
+    return Wheel.EFFECTS[this.effectIndex];
+  }
+
+  cycleEffect() {
+    this.effectIndex = (this.effectIndex + 1) % Wheel.EFFECTS.length;
+    return this.effectName;
+  }
+
+  update(dt, audio = {}) {
     this.t += dt;
+    // One full turn per 16 beats. The analyser's BPM estimate follows the
+    // playing audio; energy eases the turn in and out during quiet sections.
+    const bpm = clamp(Number(audio.bpm) || 112, 70, 200);
+    const energy = clamp(audio.energy || 0);
+    const beat = clamp(audio.beat || 0);
+    const audible = 0.18 + energy * 0.82;
+    this.rotation = (this.rotation + dt * (bpm / 60) * (Math.PI / 8) * audible) % TAU;
+
+    if (beat > 0.72 && this.lastBeat <= 0.72) {
+      this.shockwaves.push({ age: 0, strength: clamp(0.55 + energy * 0.45) });
+      if (this.shockwaves.length > 3) this.shockwaves.shift();
+    }
+    this.lastBeat = beat;
+    for (const wave of this.shockwaves) wave.age += dt;
+    this.shockwaves = this.shockwaves.filter((wave) => wave.age < 0.82);
   }
 
   draw(ctx, center, audio, palette, t) {
@@ -25,7 +55,7 @@ export class Wheel {
     this._groundGlow(ctx, cx, cy, r, palette, energy, beat);
     this._aura(ctx, cx, cy, r, palette, treble, energy, t);
 
-    const spin = t * 0.12;
+    const spin = this.rotation;
     const bassR = r * 0.92 + bass * r * 0.055 + beat * 2;
 
     // Outer bass ring.
@@ -125,6 +155,94 @@ export class Wheel {
         1,
         rgba(palette.light, 0.18 + energy * 0.18)
       );
+    }
+
+    if (this.effectIndex === 0) {
+      this._orbitingMotes(ctx, cx, cy, r, palette, energy, treble, t);
+    } else if (this.effectIndex === 1) {
+      this._shockwaves(ctx, cx, cy, r, palette);
+    } else if (this.effectIndex === 2) {
+      this._helix(ctx, cx, cy, r, palette, energy, t);
+    } else if (this.effectIndex === 3) {
+      this._halo(ctx, cx, cy, r, palette, energy, beat, t);
+    } else {
+      this._cascade(ctx, cx, cy, r, palette, spectrum, treble, t);
+    }
+  }
+
+  _helix(ctx, cx, cy, r, palette, energy, t) {
+    for (let strand = 0; strand < 2; strand += 1) {
+      for (let i = 0; i < 48; i += 1) {
+        const phase = (i / 48) * TAU;
+        const angle = phase + this.rotation * (strand ? -0.42 : 0.58);
+        const radius = r * (0.55 + 0.15 * (0.5 + 0.5 * Math.sin(phase * 2 + t * 1.6 + strand * Math.PI)));
+        const x = cx + Math.cos(angle) * radius;
+        const y = cy + Math.sin(angle) * radius;
+        const color = i % 8 === 0 ? palette.accent : strand ? palette.light : palette.mid;
+        px(ctx, x, y, i % 8 === 0 ? 3 : 2, 2, rgba(color, 0.48 + energy * 0.5));
+      }
+    }
+  }
+
+  _halo(ctx, cx, cy, r, palette, energy, beat, t) {
+    for (let ring = 0; ring < 3; ring += 1) {
+      const radius = r * (0.62 + ring * 0.13) + beat * (2 + ring);
+      for (let i = 0; i < 48; i += 1) {
+        if ((i + ring * 3) % 4 === 0) continue;
+        const angle = (i / 48) * TAU + t * (ring % 2 ? -0.1 : 0.14) * (ring + 1);
+        const color = (i + ring) % 7 === 0 ? palette.accent : ring === 1 ? palette.light : palette.mid;
+        px(ctx, cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius, 2, 2, rgba(color, 0.34 + energy * 0.62));
+      }
+    }
+  }
+
+  _cascade(ctx, cx, cy, r, palette, spectrum, treble, t) {
+    for (let i = 0; i < 32; i += 1) {
+      const value = clamp(spectrum[i * 2] || 0);
+      if (value < 0.12) continue;
+      const angle = (i / 32) * TAU + this.rotation * 0.22;
+      const steps = Math.ceil(value * 6);
+      for (let step = 0; step < steps; step += 1) {
+        const drift = Math.sin(t * 2.4 + i * 1.7 + step) * (1 + treble * 2);
+        const radius = r * 0.74 + step * 3 + drift;
+        const color = step === steps - 1 ? palette.accent : step % 2 ? palette.light : palette.mid;
+        px(ctx, cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius, 2, 2, rgba(color, 0.35 + value * 0.65));
+      }
+    }
+  }
+
+  _shockwaves(ctx, cx, cy, r, palette) {
+    for (const wave of this.shockwaves) {
+      const progress = wave.age / 0.82;
+      const radius = r * (0.42 + progress * 0.78);
+      const alpha = wave.strength * (1 - progress) * 0.68;
+      const segments = 32;
+      for (let i = 0; i < segments; i += 1) {
+        if ((i + Math.floor(progress * 8)) % 3 === 0) continue;
+        const angle = (i / segments) * TAU + this.rotation * 0.12;
+        const x = cx + Math.cos(angle) * radius;
+        const y = cy + Math.sin(angle) * radius;
+        px(ctx, x, y, 2, 2, rgba(palette.accent, alpha));
+        if (wave.strength > 0.78 && i % 4 === 0) {
+          px(ctx, x + Math.cos(angle) * 2, y + Math.sin(angle) * 2, 1, 1, rgba(palette.light, alpha * 0.7));
+        }
+      }
+    }
+  }
+
+  _orbitingMotes(ctx, cx, cy, r, palette, energy, treble, t) {
+    if (energy < 0.035) return;
+    const orbitR = r * (0.69 + treble * 0.12);
+    for (let i = 0; i < 6; i += 1) {
+      const angle = (i / 6) * TAU - t * (0.42 + treble * 0.5);
+      const wobble = Math.sin(t * 2 + i * 2.1) * (1 + energy * 2);
+      const x = cx + Math.cos(angle) * orbitR;
+      const y = cy + Math.sin(angle) * orbitR + wobble;
+      const color = (i + Math.floor(t * 3)) % 3 === 0 ? palette.accent : palette.light;
+      px(ctx, x, y, 2, 2, rgba(color, 0.28 + energy * 0.68));
+      if (treble > 0.3 && i % 2 === 0) {
+        px(ctx, x - Math.cos(angle) * 3, y - Math.sin(angle) * 3, 1, 1, rgba(palette.accent, treble * 0.55));
+      }
     }
   }
 

@@ -35,7 +35,7 @@
     <main id="landing-view" class="view view-landing">
       <div class="landing-brand">
         <span class="pixel-dot" aria-hidden="true"></span>
-        <span>A PIXEL MUSIC WORLD</span>
+        <span>Under - <span style="color: #F0CC86;">Riko</span> Studio</span>
       </div>
 
       <section class="landing-hero">
@@ -86,7 +86,7 @@
         <div class="np-body">
           <p class="np-source" id="np-source">SIGNAL · SIMULATED</p>
           <h2 class="np-title" id="np-title">No media session</h2>
-          <p class="np-artist" id="np-artist">Start Spotify, YouTube Music or VLC</p>
+          <p class="np-artist" id="np-artist">Share a music tab's audio to begin</p>
           <p class="np-album" id="np-album"></p>
           <p class="np-meta" id="np-meta" hidden></p>
           <div class="np-progress" aria-hidden="true"><span id="np-progress"></span></div>
@@ -112,6 +112,7 @@
           <span><kbd>1</kbd>–<kbd>5</kbd> theme</span>
           <span><kbd>Ctrl</kbd>+<kbd>/</kbd> keys</span>
           <span><kbd>Space</kbd> pause</span>
+          <span><kbd>P</kbd> wheel effect</span>
           <span><kbd>F</kbd> fullscreen</span>
           <span><kbd>R</kbd> record</span>
         </div>
@@ -119,6 +120,9 @@
           <span id="rec-chip" class="rec-chip" hidden><i></i> REC</span>
           <button id="pause-btn" class="mini-button" type="button" aria-pressed="false">
             PAUSE
+          </button>
+          <button id="browser-audio-btn" class="mini-button" type="button" aria-pressed="false">
+            SHARE AUDIO
           </button>
           <button
             id="record-btn"
@@ -161,28 +165,25 @@
         <div class="dialog-body">
           <p>
             PIXELWAVE is a pixel-art window into whatever you are already listening
-            to. It reads the now-playing information and output levels of your
-            computer, then paints a living world that moves with the music.
+            to. Share a music tab's audio with your browser and the world will
+            move with its sound.
           </p>
           <p class="highlight">It never plays, downloads, or uploads music.</p>
           <p>
-            On Linux it watches MPRIS players such as Spotify, YouTube Music in
-            Firefox, and VLC, and listens through the PipeWire monitor. The
-            browser page cannot inspect other apps on its own: the local
-            PIXELWAVE bridge (installed from the app menu, or started with
-            run.sh) is what reads Spotify's playback. Windows (GSMTC/WASAPI) and
-            macOS (Now Playing/ScreenCaptureKit) bridges are scaffolded but not
-            bundled in this build. Metadata and lyrics are optional: if a player
-            shares nothing, the world keeps breathing on its own.
+            Choose a browser tab in the share prompt and turn on its audio.
+            PIXELWAVE only analyzes the audio you choose to share; the browser
+            does not provide desktop track titles through this connection.
+            Sharing can be stopped at any time with STOP AUDIO or in the
+            browser's sharing controls.
           </p>
           <p>
-            Synced lyrics are fetched on demand from LRCLIB. Nothing is stored
-            beyond a local cache.
+            Tab audio sharing provides sound only, not song details or lyrics.
+            Those details require an optional local media bridge.
           </p>
           <div class="about-tags">
             <span>PIXEL ART</span>
-            <span>LOCAL AUDIO</span>
-            <span>NO TELEMETRY</span>
+            <span>SHARED TAB AUDIO</span>
+            <span>NO UPLOAD</span>
           </div>
         </div>
         <button id="about-visit" class="pixel-button is-primary" type="button">
@@ -238,6 +239,13 @@
             </span>
           </div>
           <div class="key-row">
+            <span class="key"><kbd>P</kbd></span>
+            <span>
+              <b>Wheel effect</b>
+              <em>Cycle Orbit, Pulse, Helix, Halo and Cascade</em>
+            </span>
+          </div>
+          <div class="key-row">
             <span class="key"><kbd>F</kbd></span>
             <span>
               <b>Fullscreen</b>
@@ -255,7 +263,7 @@
             <span class="key"><kbd>C</kbd></span>
             <span>
               <b>Browser audio</b>
-              <em>Tab capture fallback (Chromium); not needed when the local bridge runs</em>
+              <em>Choose a tab and enable audio in the browser prompt</em>
             </span>
           </div>
           <div class="key-row">
@@ -272,6 +280,8 @@
         </p>
       </div>
     </div>
+
+
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
     <canvas id="pixel-wipe" width="64" height="36" aria-hidden="true"></canvas>

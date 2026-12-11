@@ -2,9 +2,9 @@
 
 **A pixel-art world shaped by the music you are already playing.**
 
-Play music in Spotify, VLC, YouTube Music, Firefox or anything else. PIXELWAVE
-detects the track, listens to the system audio output, and turns it into a
-living 16-bit landscape with a reactive circular wheel.
+Share the audio from a music tab in your browser. PIXELWAVE analyzes that
+sound locally and turns it into a living 16-bit landscape with a reactive
+circular wheel. The browser share does not include track title or artist.
 
 > PIXELWAVE never plays, downloads, records or uploads music. It only observes
 > playback that another app is already producing.
@@ -48,7 +48,26 @@ living 16-bit landscape with a reactive circular wheel.
 
 ---
 
-## Quick start
+## Using PIXELWAVE as a desktop app (Linux)
+
+For regular use, install the app menu launcher and its local audio bridge once:
+
+```bash
+./install.sh
+```
+
+After that, open **PIXELWAVE** from your desktop app menu. The bridge starts
+with your login, so the visualizer can read the active MPRIS track and system
+audio without opening a terminal each time. To remove the launcher and bridge,
+run `./install.sh --uninstall`.
+
+PIXELWAVE needs this small local bridge because browsers do not let ordinary
+websites inspect desktop media sessions or capture system output silently. A
+website opened by itself can only analyze audio after the user chooses a tab or
+screen and grants the browser's audio-sharing permission; it cannot reliably
+read the desktop track title or start listening automatically.
+
+## Developer quick start
 
 Requirements: Linux (Fedora/KDE tested), Python 3.10+, NumPy, `parec`, a browser.
 
@@ -67,7 +86,19 @@ desktop blocks automatic opening, visit the URL manually.
 ./run.sh --port 9000
 ```
 
-### Real system audio
+### Public website audio sharing
+
+When PIXELWAVE is hosted on HTTPS, visitors can click **SHARE AUDIO**, choose
+the browser tab playing music, and enable **Share tab audio** in the browser's
+picker. The wheel responds to that tab's sound. The browser does not provide
+the desktop track title or artist through this connection. Audio is analyzed
+in the browser and is not uploaded.
+
+Browser capture requires a user click and permission; a public page cannot
+start it automatically. Browser support varies, and the page explains when
+audio sharing is unavailable.
+
+### Local system audio
 
 By default the local backend captures the default PipeWire/PulseAudio monitor,
 analyses it with NumPy, and streams the result to the UI over SSE. The
@@ -110,6 +141,7 @@ python3 -m backend.main --lyrics "Song Title" "Artist Name"
 | Key | Action |
 | --- | --- |
 | `1`–`5` | Switch theme: Sunrise, Sunset, Moon, Evening, Rainy |
+| `P` | Cycle wheel effect: Orbit, Pulse, Helix, Halo, Cascade |
 | `Ctrl` + `/` | Open or close the keyboard-shortcuts sheet |
 | `Esc` | Close any open panel |
 | `Space` | Pause / resume the scene and signal |

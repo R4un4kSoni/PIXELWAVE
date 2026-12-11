@@ -56,6 +56,7 @@ const ui = {
   lyricCurrent: $('lyric-current'),
   lyricNext: $('lyric-next'),
   pauseBtn: $('pause-btn'),
+  browserAudioBtn: $('browser-audio-btn'),
   recordBtn: $('record-btn'),
   recChip: $('rec-chip'),
   pausedChip: $('paused-chip'),
@@ -77,7 +78,6 @@ const state = {
   liveLyrics: [],
   meta: null,
   backendOnline: null,
-  backendWarned: false,
   trackKey: '',
   lyricIndex: -1,
   artKey: '',
@@ -173,16 +173,6 @@ function showToast(message, isError = false, duration = 3600) {
 function setBackendOnline(online) {
   if (state.backendOnline === online) return;
   state.backendOnline = online;
-  if (online) {
-    state.backendWarned = false;
-  } else if (state.view === 'app' && !state.backendWarned) {
-    state.backendWarned = true;
-    showToast(
-      'Spotify is not connected. Open PIXELWAVE from your app menu so its local bridge can read system audio.',
-      true,
-      9000
-    );
-  }
   if (state.view === 'app') updateUI();
 }
 
@@ -572,23 +562,22 @@ async function toggleRecording() {
 async function toggleBrowserAudio() {
   if (engine.mode === 'system') {
     engine.disableSystemAudio();
+    updateUI();
     showToast('Browser audio capture stopped.');
     return;
   }
   if (engine.mode === 'stream' && state.backendOnline !== false) {
-    showToast(
-      'System audio is already read automatically. Tab sharing is only a fallback when the local bridge is unavailable.'
-    );
+    showToast('System audio is already connected.');
     return;
   }
   try {
     await engine.captureSystemAudio();
     engine.onSourceEnded = () => {
       showToast('Audio sharing ended. Back to the fallback source.');
+      updateUI();
     };
-    showToast(
-      'Listening through the browser. Pick a tab or screen and enable audio.'
-    );
+    updateUI();
+    showToast('Tab audio is live. Play music in the tab you shared.');
   } catch (error) {
     showToast(
       error && error.message
@@ -615,14 +604,20 @@ function formatMeta(meta) {
 function updateUI() {
   const live = state.live;
   const theme = state.theme;
-  const offline = state.backendOnline === false && !live;
+  const browserAudio = engine.mode === 'system';
+  const offline = state.backendOnline === false && !live && !browserAudio;
+  if (ui.browserAudioBtn) {
+    const active = browserAudio;
+    ui.browserAudioBtn.textContent = active ? 'STOP AUDIO' : 'SHARE AUDIO';
+    ui.browserAudioBtn.setAttribute('aria-pressed', String(active));
+  }
   if (offline) {
-    setText(ui.sessionText, 'LOCAL BRIDGE OFFLINE');
+    setText(ui.sessionText, 'SHARE TAB AUDIO TO START');
     ui.sessionStatus.classList.remove('is-live');
-    setText(ui.npSource, 'LOCAL BRIDGE OFFLINE');
-    setText(ui.npTitle, 'Spotify is not connected');
-    setText(ui.npArtist, 'Open PIXELWAVE from the app menu');
-    setText(ui.npAlbum, 'The browser alone cannot read desktop audio.');
+    setText(ui.npSource, 'BROWSER AUDIO');
+    setText(ui.npTitle, 'Share a music tab');
+    setText(ui.npArtist, 'Click SHARE AUDIO and enable tab audio');
+    setText(ui.npAlbum, 'PIXELWAVE only analyzes audio you choose to share.');
     ui.npAlbum.hidden = false;
     setText(ui.npMeta, '');
     ui.npMeta.hidden = true;
@@ -637,16 +632,21 @@ function updateUI() {
   const player = live ? playerLabel(live.player) : '';
   const status = liveStatus();
 
-  setText(ui.sessionText, live ? `${status} · ${player}` : `${source} · NO TRACK`);
-  ui.sessionStatus.classList.toggle('is-live', Boolean(live && live.playing));
+  setText(
+    ui.sessionText,
+    live ? `${status} · ${player}` : browserAudio ? 'TAB AUDIO CONNECTED' : `${source} · NO TRACK`
+  );
+  ui.sessionStatus.classList.toggle('is-live', Boolean((live && live.playing) || browserAudio));
 
   setText(ui.npSource, live ? `MPRIS · ${player}` : source);
-  setText(ui.npTitle, live ? live.title : 'No media session');
+  setText(ui.npTitle, live ? live.title : browserAudio ? 'Tab audio is live' : 'No media session');
   setText(
     ui.npArtist,
     live
       ? live.artist || 'Unknown artist'
-      : engine.mode === 'stream'
+      : browserAudio
+        ? 'Tab audio shared — play music in that tab'
+        : engine.mode === 'stream'
         ? 'Monitoring output — start a player'
         : 'Demo signal — start a player'
   );
@@ -795,6 +795,10 @@ function onKeyDown(event) {
       event.preventDefault();
       toggleRecording();
       break;
+    case 'p':
+      event.preventDefault();
+      showToast(`Wheel effect: ${wheel.cycleEffect()}`, false, 2400);
+      break;
     case 'c':
       event.preventDefault();
       toggleBrowserAudio();
@@ -814,6 +818,7 @@ function bindEvents() {
   ui.aboutVisit.addEventListener('click', enterApp);
   ui.homeBtn.addEventListener('click', enterLanding);
   ui.pauseBtn.addEventListener('click', togglePause);
+  ui.browserAudioBtn.addEventListener('click', toggleBrowserAudio);
   ui.recordBtn.addEventListener('click', toggleRecording);
   ui.fullscreenBtn.addEventListener('click', toggleFullscreen);
   ui.keysBtn.addEventListener('click', () => toggleOverlay('keys-overlay'));
@@ -847,7 +852,7 @@ function renderFrame(dt, now) {
   if (!state.paused) {
     state.audio = engine.update(dt);
     world.update(dt);
-    wheel.update(dt);
+    wheel.update(dt, state.audio);
     if (state.view === 'app' && !state.reducedMotion) emitParticles(state.audio);
     particles.update(dt);
   }

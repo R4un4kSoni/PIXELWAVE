@@ -34,6 +34,7 @@ export class AudioEngine {
     this.energyHistory = [];
     this.lastBeatAt = -1;
     this.lastSnareAt = -1;
+    this.beatIntervals = [];
 
     this.ctx = null;
     this.analyser = null;
@@ -87,8 +88,11 @@ export class AudioEngine {
   // ---------------------------------------------------------------- capture
 
   async captureSystemAudio() {
+    if (!window.isSecureContext) {
+      throw new Error('Audio sharing requires PIXELWAVE to be opened over HTTPS.');
+    }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
-      throw new Error('This browser does not support system audio capture.');
+      throw new Error('This browser cannot share tab audio. Try a Chromium-based browser.');
     }
     const stream = await navigator.mediaDevices.getDisplayMedia({
       video: { frameRate: 5 },
@@ -291,6 +295,19 @@ export class AudioEngine {
     const now = performance.now() / 1000;
     if (energy > avgEnergy * 1.24 && energy > 0.08 && now - this.lastBeatAt > 0.14) {
       this.state.beat = 1;
+      if (this.lastBeatAt > 0) {
+        const interval = now - this.lastBeatAt;
+        if (interval >= 0.3 && interval <= 1.2) {
+          this.beatIntervals.push(interval);
+          if (this.beatIntervals.length > 8) this.beatIntervals.shift();
+          const sorted = [...this.beatIntervals].sort((a, b) => a - b);
+          const middle = Math.floor(sorted.length / 2);
+          const median = sorted.length % 2
+            ? sorted[middle]
+            : (sorted[middle - 1] + sorted[middle]) / 2;
+          this.state.bpm = clamp(60 / median, 50, 200);
+        }
+      }
       this.lastBeatAt = now;
     }
     if (
