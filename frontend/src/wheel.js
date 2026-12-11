@@ -4,6 +4,22 @@
 
 import { TAU, clamp, mix, px, disc, line, bayer, rgba } from './pixel.js';
 
+function findSpectrumPeaks(spectrum, limit = 14) {
+  if (!spectrum || spectrum.length === 0) return new Map();
+  let maximum = 0;
+  for (let i = 0; i < spectrum.length; i += 1) maximum = Math.max(maximum, spectrum[i] || 0);
+  const floor = Math.max(0.12, maximum * 0.46);
+  const peaks = [];
+  for (let i = 1; i < spectrum.length - 1; i += 1) {
+    const value = spectrum[i] || 0;
+    if (value >= floor && value >= (spectrum[i - 1] || 0) && value > (spectrum[i + 1] || 0)) {
+      peaks.push([i, value]);
+    }
+  }
+  peaks.sort((a, b) => b[1] - a[1]);
+  return new Map(peaks.slice(0, limit));
+}
+
 export class Wheel {
   static EFFECTS = ['ORBIT', 'PULSE', 'HELIX', 'HALO', 'CASCADE'];
 
@@ -44,6 +60,11 @@ export class Wheel {
   }
 
   draw(ctx, center, audio, palette, t) {
+    if (this.effectIndex !== 0) {
+      this._drawDistinctWheel(ctx, center, audio, palette, t);
+      return;
+    }
+
     const { cx, cy, r } = center;
     const bass = clamp(audio.bass || 0);
     const mid = clamp(audio.mid || 0);
@@ -51,6 +72,7 @@ export class Wheel {
     const energy = clamp(audio.energy || 0);
     const beat = clamp(audio.beat || 0);
     const spectrum = audio.spectrum || [];
+    const peaks = findSpectrumPeaks(spectrum, 18);
 
     this._groundGlow(ctx, cx, cy, r, palette, energy, beat);
     this._aura(ctx, cx, cy, r, palette, treble, energy, t);
@@ -59,10 +81,10 @@ export class Wheel {
     const bassR = r * 0.92 + bass * r * 0.055 + beat * 2;
 
     // Outer bass ring.
-    for (let i = 0; i < 64; i += 1) {
+    for (let i = 0; i < 64; i += 2) {
       const a = spin * 0.4 + (i / 64) * TAU;
       const wobble = Math.sin(i * 1.7 + t * 2.2) * 0.5 + 0.5;
-      if (wobble < 0.38 - bass * 0.18) continue;
+      if (wobble < 0.58 - bass * 0.2) continue;
       px(
         ctx,
         cx + Math.cos(a) * bassR,
@@ -77,10 +99,8 @@ export class Wheel {
     const bars = 64;
     const inner = r * 0.56;
     const maxLen = r * 0.32;
-    for (let i = 0; i < bars; i += 1) {
-      const value = clamp(spectrum[Math.floor((i / bars) * 64)] || 0);
-      if (value < 0.035) continue;
-      const a = -Math.PI / 2 + (i / bars) * TAU + spin;
+    for (const [bin, value] of peaks) {
+      const a = -Math.PI / 2 + (bin / bars) * TAU + spin;
       const length = 2 + value * maxLen + bass * 2;
       const cos = Math.cos(a);
       const sin = Math.sin(a);
@@ -101,7 +121,7 @@ export class Wheel {
     for (let i = 0; i < 40; i += 1) {
       const a = (i / 40) * TAU - t * 0.28;
       const lit = Math.abs(Math.sin(i * 1.6 + t * 1.9));
-      if (lit < 0.48 - mid * 0.3) continue;
+      if (i % 3 !== 0 || lit < 0.62 - mid * 0.25) continue;
       const ringR = r * 0.48 + mid * r * 0.045;
       px(
         ctx,
@@ -157,58 +177,108 @@ export class Wheel {
       );
     }
 
-    if (this.effectIndex === 0) {
-      this._orbitingMotes(ctx, cx, cy, r, palette, energy, treble, t);
-    } else if (this.effectIndex === 1) {
-      this._shockwaves(ctx, cx, cy, r, palette);
-    } else if (this.effectIndex === 2) {
-      this._helix(ctx, cx, cy, r, palette, energy, t);
-    } else if (this.effectIndex === 3) {
-      this._halo(ctx, cx, cy, r, palette, energy, beat, t);
-    } else {
-      this._cascade(ctx, cx, cy, r, palette, spectrum, treble, t);
-    }
+    this._orbitingMotes(ctx, cx, cy, r, palette, energy, treble, t);
   }
 
-  _helix(ctx, cx, cy, r, palette, energy, t) {
-    for (let strand = 0; strand < 2; strand += 1) {
-      for (let i = 0; i < 48; i += 1) {
-        const phase = (i / 48) * TAU;
-        const angle = phase + this.rotation * (strand ? -0.42 : 0.58);
-        const radius = r * (0.55 + 0.15 * (0.5 + 0.5 * Math.sin(phase * 2 + t * 1.6 + strand * Math.PI)));
+  _drawDistinctWheel(ctx, center, audio, palette, t) {
+    const { cx, cy, r } = center;
+    const bass = clamp(audio.bass || 0);
+    const mid = clamp(audio.mid || 0);
+    const treble = clamp(audio.treble || 0);
+    const energy = clamp(audio.energy || 0);
+    const beat = clamp(audio.beat || 0);
+    const spectrum = audio.spectrum || [];
+    const peaks = findSpectrumPeaks(spectrum, 12);
+    const spin = this.rotation;
+
+    this._groundGlow(ctx, cx, cy, r, palette, energy, beat);
+
+    if (this.effectIndex === 1) {
+      // PULSE: concentric shock rings with bass-driven radial flares.
+      this._aura(ctx, cx, cy, r, palette, treble, energy, t);
+      for (let ring = 0; ring < 3; ring += 1) {
+        const radius = r * (0.36 + ring * 0.18) + beat * (2 + ring * 1.5) + bass * 2;
+        for (let i = 0; i < 32; i += 1) {
+          if ((i + ring) % 2 === 0) continue;
+          const angle = (i / 32) * TAU + spin * (ring % 2 ? -0.18 : 0.18);
+          const color = ring === 2 ? palette.accent : ring % 2 ? palette.light : palette.mid;
+          px(ctx, cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius, 2, 2, color);
+        }
+      }
+      for (let i = 0; i < 24; i += 1) {
+        if (!peaks.has(i * 2)) continue;
+        const angle = (i / 24) * TAU + spin * 0.3;
+        const value = clamp(spectrum[i * 2] || 0);
+        const length = 3 + value * r * 0.25 + beat * 5 + bass * 3;
+        line(ctx, cx + Math.cos(angle) * r * 0.78, cy + Math.sin(angle) * r * 0.78,
+          cx + Math.cos(angle) * (r * 0.78 + length), cy + Math.sin(angle) * (r * 0.78 + length),
+          2, value > 0.55 ? palette.accent : palette.light);
+      }
+      this._core(ctx, cx, cy, r, audio, palette, t);
+      this._shockwaves(ctx, cx, cy, r, palette);
+      return;
+    }
+
+    if (this.effectIndex === 2) {
+      // HELIX: two counter-rotating pixel spirals wrap around the core.
+      disc(ctx, cx, cy, r * 0.28 + 4, palette.bg, 2);
+      for (let strand = 0; strand < 2; strand += 1) {
+        for (let i = 0; i < 72; i += 1) {
+          if (i % 3 === 1) continue;
+          const progress = i / 71;
+          const angle = progress * TAU * 2.2 + spin * (strand ? -0.32 : 0.48) + strand * Math.PI;
+          const radius = r * (0.22 + progress * 0.7) + Math.sin(angle * 2 + t * 2) * (1 + mid * 3);
+          const x = cx + Math.cos(angle) * radius;
+          const y = cy + Math.sin(angle) * radius;
+          const color = i % 11 === 0 ? palette.accent : strand ? palette.light : palette.mid;
+          px(ctx, x, y, i % 11 === 0 ? 3 : 2, 2, rgba(color, 0.5 + energy * 0.5));
+        }
+      }
+      for (let i = 0; i < 32; i += 1) {
+        const angle = (i / 32) * TAU - spin * 0.2;
+        const radius = r * (0.92 + (i % 4 === 0 ? beat * 0.08 : 0));
+        px(ctx, cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius, 2, 2,
+          i % 4 === 0 ? palette.accent : palette.deep);
+      }
+      this._core(ctx, cx, cy, r, audio, palette, t);
+      return;
+    }
+
+    if (this.effectIndex === 3) {
+      // HALO: a solid central lens with orbiting segmented coronas.
+      this._aura(ctx, cx, cy, r, palette, treble, energy, t);
+      for (let ring = 0; ring < 3; ring += 1) {
+        const radius = r * (0.48 + ring * 0.2) + mid * 2 + beat * (ring + 1);
+        for (let i = 0; i < 64; i += 1) {
+          if (!peaks.has(i) && i % 16 !== 0) continue;
+          const value = clamp(spectrum[i] || 0);
+          const angle = (i / 64) * TAU + spin * (ring % 2 ? -0.16 : 0.12) * (ring + 1);
+          const color = value > 0.55 || i % 16 === 0 ? palette.accent : ring === 1 ? palette.light : palette.mid;
+          px(ctx, cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius, 2, 2, color);
+        }
+      }
+      disc(ctx, cx, cy, r * (0.37 + bass * 0.04 + beat * 0.025), palette.bg, 2);
+      disc(ctx, cx, cy, r * (0.31 + bass * 0.04), palette.deep, 2);
+      this._core(ctx, cx, cy, r * 0.82, audio, palette, t * 0.72);
+      return;
+    }
+
+    // CASCADE: a rotating field of independent spectrum columns and falling
+    // pixels, arranged as a stepped circular waterfall.
+    this._aura(ctx, cx, cy, r, palette, treble, energy, t);
+    for (const [bin, value] of peaks) {
+      if (value < 0.16) continue;
+      const angle = (bin / 64) * TAU + spin * 0.16;
+      const steps = 1 + Math.floor(value * 3);
+      for (let step = 0; step < steps; step += 1) {
+        const radius = r * (0.42 + step * 0.105) + bass * 3;
         const x = cx + Math.cos(angle) * radius;
         const y = cy + Math.sin(angle) * radius;
-        const color = i % 8 === 0 ? palette.accent : strand ? palette.light : palette.mid;
-        px(ctx, x, y, i % 8 === 0 ? 3 : 2, 2, rgba(color, 0.48 + energy * 0.5));
-      }
-    }
-  }
-
-  _halo(ctx, cx, cy, r, palette, energy, beat, t) {
-    for (let ring = 0; ring < 3; ring += 1) {
-      const radius = r * (0.62 + ring * 0.13) + beat * (2 + ring);
-      for (let i = 0; i < 48; i += 1) {
-        if ((i + ring * 3) % 4 === 0) continue;
-        const angle = (i / 48) * TAU + t * (ring % 2 ? -0.1 : 0.14) * (ring + 1);
-        const color = (i + ring) % 7 === 0 ? palette.accent : ring === 1 ? palette.light : palette.mid;
-        px(ctx, cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius, 2, 2, rgba(color, 0.34 + energy * 0.62));
-      }
-    }
-  }
-
-  _cascade(ctx, cx, cy, r, palette, spectrum, treble, t) {
-    for (let i = 0; i < 32; i += 1) {
-      const value = clamp(spectrum[i * 2] || 0);
-      if (value < 0.12) continue;
-      const angle = (i / 32) * TAU + this.rotation * 0.22;
-      const steps = Math.ceil(value * 6);
-      for (let step = 0; step < steps; step += 1) {
-        const drift = Math.sin(t * 2.4 + i * 1.7 + step) * (1 + treble * 2);
-        const radius = r * 0.74 + step * 3 + drift;
         const color = step === steps - 1 ? palette.accent : step % 2 ? palette.light : palette.mid;
-        px(ctx, cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius, 2, 2, rgba(color, 0.35 + value * 0.65));
+        px(ctx, x, y, 2, 2, color);
       }
     }
+    this._core(ctx, cx, cy, r, audio, palette, t);
   }
 
   _shockwaves(ctx, cx, cy, r, palette) {
@@ -281,6 +351,11 @@ export class Wheel {
   }
 
   _core(ctx, cx, cy, r, audio, palette, t) {
+    if (this.effectIndex === 1) return this._pulseCore(ctx, cx, cy, r, audio, palette);
+    if (this.effectIndex === 2) return this._helixCore(ctx, cx, cy, r, audio, palette, t);
+    if (this.effectIndex === 3) return this._haloCore(ctx, cx, cy, r, audio, palette, t);
+    if (this.effectIndex === 4) return this._cascadeCore(ctx, cx, cy, r, audio, palette, t);
+
     const bass = clamp(audio.bass || 0);
     const mid = clamp(audio.mid || 0);
     const treble = clamp(audio.treble || 0);
@@ -295,11 +370,7 @@ export class Wheel {
       for (let x = -coreR; x <= coreR; x += cell) {
         const d = Math.hypot(x, y);
         if (d > coreR) continue;
-        const angle = Math.atan2(y, x);
-        const value =
-          0.5 +
-          0.5 *
-            Math.sin(d * 0.34 - t * 3.2 + angle * 3 + Math.sin(t * 0.8) * 2.1);
+        const value = 0.5 + 0.5 * Math.sin(d * 0.42 - t * 3.2 + Math.sin(t * 0.8) * 1.4);
         if (value < 0.2 - bass * 0.08) continue;
         if (d > coreR * 0.82 && bayer(x / cell, y / cell) < 0.3) continue;
         const color =
@@ -333,5 +404,62 @@ export class Wheel {
         palette.light
       );
     }
+  }
+
+  _pulseCore(ctx, cx, cy, r, audio, palette) {
+    const bass = clamp(audio.bass || 0);
+    const beat = clamp(audio.beat || 0);
+    const coreR = r * (0.2 + bass * 0.05 + beat * 0.025);
+    disc(ctx, cx, cy, coreR + 5, palette.bg, 2);
+    disc(ctx, cx, cy, coreR + 2, palette.accent, 2);
+    disc(ctx, cx, cy, coreR * 0.56 + 2, palette.deep, 1);
+    disc(ctx, cx, cy, Math.max(2, coreR * 0.22), palette.light, 1);
+    px(ctx, cx - 1, cy - 1, 2, 2, '#ffffff');
+  }
+
+  _helixCore(ctx, cx, cy, r, audio, palette, t) {
+    const bass = clamp(audio.bass || 0);
+    const radius = r * (0.19 + bass * 0.04);
+    disc(ctx, cx, cy, radius + 5, palette.bg, 2);
+    disc(ctx, cx, cy, radius + 2, palette.deep, 2);
+    for (let arm = 0; arm < 4; arm += 1) {
+      const angle = (arm / 4) * TAU + t * (arm % 2 ? -0.8 : 0.8);
+      const x = cx + Math.cos(angle) * radius * 0.62;
+      const y = cy + Math.sin(angle) * radius * 0.62;
+      px(ctx, x, y, 3, 3, arm % 2 ? palette.light : palette.accent);
+    }
+    disc(ctx, cx, cy, Math.max(2, radius * 0.2), palette.mid, 1);
+  }
+
+  _haloCore(ctx, cx, cy, r, audio, palette, t) {
+    const mid = clamp(audio.mid || 0);
+    const radius = r * (0.17 + mid * 0.025);
+    disc(ctx, cx, cy, radius + 7, palette.bg, 2);
+    for (let arm = 0; arm < 8; arm += 1) {
+      const angle = (arm / 8) * TAU + t * 0.18;
+      const inner = radius * 0.45;
+      const outer = radius + (arm % 2 ? 3 : 7);
+      line(ctx, cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner,
+        cx + Math.cos(angle) * outer, cy + Math.sin(angle) * outer,
+        arm % 2 ? 2 : 3, arm % 2 ? palette.light : palette.accent);
+    }
+    disc(ctx, cx, cy, Math.max(2, radius * 0.28), palette.light, 1);
+  }
+
+  _cascadeCore(ctx, cx, cy, r, audio, palette, t) {
+    const spectrum = audio.spectrum || [];
+    const bass = clamp(audio.bass || 0);
+    const radius = r * (0.23 + bass * 0.035);
+    disc(ctx, cx, cy, radius + 4, palette.bg, 2);
+    for (let i = 0; i < 8; i += 1) {
+      const value = clamp(spectrum[i * 8] || 0);
+      const angle = (i / 8) * TAU - t * 0.38;
+      const orbit = radius * (0.55 + value * 0.32);
+      const x = cx + Math.cos(angle) * orbit;
+      const y = cy + Math.sin(angle) * orbit;
+      px(ctx, x, y, value > 0.52 ? 3 : 2, value > 0.52 ? 3 : 2,
+        value > 0.52 ? palette.accent : palette.light);
+    }
+    disc(ctx, cx, cy, Math.max(2, radius * 0.2), palette.deep, 1);
   }
 }
