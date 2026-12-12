@@ -29,6 +29,8 @@ export class Wheel {
     this.effectIndex = 0;
     this.lastBeat = 0;
     this.shockwaves = [];
+    this.drive = 0;
+    this.active = false;
   }
 
   get effectName() {
@@ -40,18 +42,26 @@ export class Wheel {
     return this.effectName;
   }
 
-  update(dt, audio = {}) {
+  update(dt, audio = {}, options = {}) {
     this.t += dt;
-    // One full turn per 16 beats. The analyser's BPM estimate follows the
-    // playing audio; energy eases the turn in and out during quiet sections.
-    const bpm = clamp(Number(audio.bpm) || 112, 70, 200);
     const energy = clamp(audio.energy || 0);
     const beat = clamp(audio.beat || 0);
-    const audible = 0.18 + energy * 0.82;
-    this.rotation = (this.rotation + dt * (bpm / 60) * (Math.PI / 8) * audible) % TAU;
+    const volume = clamp(audio.volume || 0);
+    const active = Boolean(options.active);
+    this.active = active;
 
-    if (beat > 0.72 && this.lastBeat <= 0.72) {
-      this.shockwaves.push({ age: 0, strength: clamp(0.55 + energy * 0.45) });
+    // Only move when a real source is connected and actually playing.
+    const targetDrive = active ? clamp(0.18 + energy * 0.72 + volume * 0.35) : 0;
+    const rate = targetDrive > this.drive ? 10 : 2.8;
+    this.drive += (targetDrive - this.drive) * Math.min(1, dt * rate);
+    this.drive = clamp(this.drive);
+
+    const bpm = clamp(Number(audio.bpm) || 112, 70, 200);
+    const spinRate = (bpm / 60) * (Math.PI / 10); // 1 turn per 20 beats, feels deliberate
+    this.rotation = (this.rotation + dt * spinRate * this.drive) % TAU;
+
+    if (active && beat > 0.62 && this.lastBeat <= 0.62 && this.drive > 0.12) {
+      this.shockwaves.push({ age: 0, strength: clamp(0.45 + energy * 0.55 + beat * 0.25) });
       if (this.shockwaves.length > 3) this.shockwaves.shift();
     }
     this.lastBeat = beat;
@@ -60,84 +70,79 @@ export class Wheel {
   }
 
   draw(ctx, center, audio, palette, t) {
+    // When no real audio is driving the scene, render a calm static wheel.
+    if (!this.active && this.drive < 0.02) {
+      this._idle(ctx, center, palette);
+      return;
+    }
+
     if (this.effectIndex !== 0) {
       this._drawDistinctWheel(ctx, center, audio, palette, t);
       return;
     }
 
     const { cx, cy, r } = center;
-    const bass = clamp(audio.bass || 0);
-    const mid = clamp(audio.mid || 0);
-    const treble = clamp(audio.treble || 0);
-    const energy = clamp(audio.energy || 0);
-    const beat = clamp(audio.beat || 0);
+    const drive = this.drive;
+    const bass = clamp((audio.bass || 0) * (0.45 + drive * 0.85));
+    const mid = clamp((audio.mid || 0) * (0.45 + drive * 0.85));
+    const treble = clamp((audio.treble || 0) * (0.45 + drive * 0.85));
+    const energy = clamp((audio.energy || 0) * (0.4 + drive * 0.9));
+    const beat = clamp((audio.beat || 0) * drive);
     const spectrum = audio.spectrum || [];
-    const peaks = findSpectrumPeaks(spectrum, 22);
+    const peaks = findSpectrumPeaks(spectrum, 24);
 
     this._groundGlow(ctx, cx, cy, r, palette, energy, beat);
     this._aura(ctx, cx, cy, r, palette, treble, energy, t);
 
     const spin = this.rotation;
-    const bassR = r * 0.92 + bass * r * 0.055 + beat * 2;
+    const bassR = r * 0.92 + bass * r * 0.08 + beat * 3;
 
-    // Outer bass ring.
-    for (let i = 0; i < 80; i += 1) {
-      const a = spin * 0.4 + (i / 80) * TAU;
-      const wobble = Math.sin(i * 1.7 + t * 2.2) * 0.5 + 0.5;
-      if (wobble < 0.64 - bass * 0.2) continue;
-      px(
-        ctx,
-        cx + Math.cos(a) * bassR,
-        cy + Math.sin(a) * bassR,
-        1,
-        1,
-        wobble > 0.8 ? palette.accent : palette.mid
-      );
+    // Outer bass ring: thicker, punchier ticks that only pop on real energy.
+    for (let i = 0; i < 72; i += 1) {
+      const a = spin * 0.35 + (i / 72) * TAU;
+      const accent = i % 6 === 0;
+      const wobble = Math.sin(i * 1.7 + this.t * 1.6) * 0.5 + 0.5;
+      if (!accent && wobble < 0.7 - bass * 0.35) continue;
+      const color = accent || wobble > 0.86 ? palette.accent : palette.mid;
+      px(ctx, cx + Math.cos(a) * bassR, cy + Math.sin(a) * bassR, accent ? 2 : 1, 1, color);
+      if (accent) px(ctx, cx + Math.cos(a) * (bassR - 2), cy + Math.sin(a) * (bassR - 2), 1, 1, palette.light);
     }
 
-    // Spectrum bars.
+    // Spectrum bars: only true peaks, rendered as solid pixel columns.
     const bars = 64;
     const inner = r * 0.56;
-    const maxLen = r * 0.32;
+    const maxLen = r * 0.34;
     for (const [bin, value] of peaks) {
+      if (value < 0.1) continue;
       const a = -Math.PI / 2 + (bin / bars) * TAU + spin;
-      const length = 2 + value * maxLen + bass * 2;
+      const punch = Math.pow(value, 0.85);
+      const length = 3 + punch * maxLen + bass * 3;
       const cos = Math.cos(a);
       const sin = Math.sin(a);
       for (let d = 0; d < length; d += 1) {
         const k = d / Math.max(1, length);
-        px(
-          ctx,
-          cx + cos * (inner + d),
-          cy + sin * (inner + d),
-          1,
-          1,
-          k < 0.4 ? palette.mid : k < 0.76 ? palette.light : palette.accent
-        );
+        const color = k < 0.35 ? palette.mid : k < 0.72 ? palette.light : palette.accent;
+        px(ctx, cx + cos * (inner + d), cy + sin * (inner + d), 1, 1, color);
+        if (d === Math.floor(length) - 1 && punch > 0.35) {
+          px(ctx, cx + cos * (inner + d + 1), cy + sin * (inner + d + 1), 1, 1, palette.accent);
+        }
       }
     }
 
     // Inner ring, controlled by the mids.
-    for (let i = 0; i < 64; i += 1) {
-      const a = (i / 64) * TAU - t * 0.28;
-      const lit = Math.abs(Math.sin(i * 1.6 + t * 1.9));
-      if (i % 4 !== 0 || lit < 0.66 - mid * 0.25) continue;
-      const ringR = r * 0.48 + mid * r * 0.045;
-      px(
-        ctx,
-        cx + Math.cos(a) * ringR,
-        cy + Math.sin(a) * ringR,
-        1,
-        1,
-        lit > 0.82 ? palette.light : palette.deep
-      );
+    for (let i = 0; i < 48; i += 1) {
+      const a = (i / 48) * TAU - this.t * 0.18;
+      const lit = Math.abs(Math.sin(i * 1.6 + this.t * 1.4));
+      if (i % 4 !== 0 || lit < 0.72 - mid * 0.3) continue;
+      const ringR = r * 0.48 + mid * r * 0.05;
+      px(ctx, cx + Math.cos(a) * ringR, cy + Math.sin(a) * ringR, 1, 1, lit > 0.82 ? palette.light : palette.deep);
     }
 
-    this._core(ctx, cx, cy, r, audio, palette, t);
+    this._core(ctx, cx, cy, r, { bass, mid, treble, energy, beat, spectrum }, palette, t);
 
     // Tiny cardinal runes.
     for (let i = 0; i < 4; i += 1) {
-      const a = -Math.PI / 2 + (i / 4) * TAU + spin * 0.2;
+      const a = -Math.PI / 2 + (i / 4) * TAU + spin * 0.15;
       const rx = cx + Math.cos(a) * (r * 1.02);
       const ry = cy + Math.sin(a) * (r * 1.02);
       px(ctx, rx - 1, ry - 3, 1, 1, palette.accent);
@@ -146,12 +151,12 @@ export class Wheel {
       px(ctx, rx - 1, ry + 1, 1, 1, palette.accent);
     }
 
-    // Beat flare.
-    if (beat > 0.18) {
-      const alpha = beat * 0.7;
+    // Beat flare: sharp, short, only on strong hits.
+    if (beat > 0.22) {
+      const alpha = Math.min(1, beat * 0.9);
       for (let i = 0; i < 8; i += 1) {
         const a = (i / 8) * TAU + spin;
-        const length = r * (0.08 + beat * 0.16);
+        const length = r * (0.1 + beat * 0.2);
         line(
           ctx,
           cx + Math.cos(a) * (r + 4),
@@ -164,8 +169,8 @@ export class Wheel {
       }
     }
 
-    // A slow sweep line, like a radar.
-    const sweep = t * 0.55;
+    // A slow sweep line, like a radar (only when active).
+    const sweep = this.t * (0.28 + drive * 0.45);
     for (let d = r * 0.2; d < r * 1.0; d += 3) {
       px(
         ctx,
@@ -173,22 +178,58 @@ export class Wheel {
         cy + Math.sin(sweep) * d,
         1,
         1,
-        rgba(palette.light, 0.18 + energy * 0.18)
+        rgba(palette.light, 0.08 + energy * 0.2)
       );
     }
 
     this._orbitingMotes(ctx, cx, cy, r, palette, energy, treble, t);
   }
 
+  _idle(ctx, center, palette) {
+    const { cx, cy, r } = center;
+    // Static, calm wheel: no spin, no random jitter, just a resting instrument.
+    disc(ctx, cx, cy, r * 0.92, palette.bg, 1);
+    for (let i = 0; i < 72; i += 1) {
+      const a = (i / 72) * TAU;
+      const accent = i % 6 === 0;
+      const rr = r * 0.92;
+      px(ctx, cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, accent ? 2 : 1, 1, accent ? palette.accent : palette.deep);
+    }
+    for (let i = 0; i < 48; i += 1) {
+      if (i % 4 !== 0) continue;
+      const a = (i / 48) * TAU;
+      px(ctx, cx + Math.cos(a) * r * 0.48, cy + Math.sin(a) * r * 0.48, 1, 1, palette.deep);
+    }
+    // A few subtle resting bars so it reads as "ready", not broken.
+    for (let i = 0; i < 16; i += 1) {
+      const a = -Math.PI / 2 + (i / 16) * TAU;
+      const length = 4 + (i % 3) * 2;
+      for (let d = 0; d < length; d += 1) {
+        const k = d / Math.max(1, length);
+        px(ctx, cx + Math.cos(a) * (r * 0.56 + d), cy + Math.sin(a) * (r * 0.56 + d), 1, 1, k < 0.6 ? palette.deep : palette.mid);
+      }
+    }
+    disc(ctx, cx, cy, r * 0.28, palette.bg, 1);
+    disc(ctx, cx, cy, r * 0.2, palette.deep, 1);
+    disc(ctx, cx, cy, r * 0.08, palette.mid, 1);
+    for (let i = 0; i < 4; i += 1) {
+      const a = -Math.PI / 2 + (i / 4) * TAU;
+      const rx = cx + Math.cos(a) * (r * 1.02);
+      const ry = cy + Math.sin(a) * (r * 1.02);
+      px(ctx, rx - 1, ry - 1, 1, 1, palette.accent);
+    }
+  }
+
   _drawDistinctWheel(ctx, center, audio, palette, t) {
     const { cx, cy, r } = center;
-    const bass = clamp(audio.bass || 0);
-    const mid = clamp(audio.mid || 0);
-    const treble = clamp(audio.treble || 0);
-    const energy = clamp(audio.energy || 0);
-    const beat = clamp(audio.beat || 0);
+    const drive = this.drive;
+    const bass = clamp((audio.bass || 0) * (0.45 + drive * 0.85));
+    const mid = clamp((audio.mid || 0) * (0.45 + drive * 0.85));
+    const treble = clamp((audio.treble || 0) * (0.45 + drive * 0.85));
+    const energy = clamp((audio.energy || 0) * (0.4 + drive * 0.9));
+    const beat = clamp((audio.beat || 0) * drive);
     const spectrum = audio.spectrum || [];
-    const peaks = findSpectrumPeaks(spectrum, 16);
+    const peaks = findSpectrumPeaks(spectrum, 18);
     const spin = this.rotation;
 
     this._groundGlow(ctx, cx, cy, r, palette, energy, beat);
@@ -349,26 +390,26 @@ export class Wheel {
   }
 
   _orbitingMotes(ctx, cx, cy, r, palette, energy, treble, t) {
-    if (energy < 0.035) return;
-    const orbitR = r * (0.69 + treble * 0.12);
+    if (energy < 0.12 || this.drive < 0.1) return;
+    const orbitR = r * (0.72 + treble * 0.1);
     for (let i = 0; i < 8; i += 1) {
-      const angle = (i / 8) * TAU - t * (0.42 + treble * 0.5);
-      const wobble = Math.sin(t * 2 + i * 2.1) * (1 + energy * 2);
+      const angle = (i / 8) * TAU + this.rotation * 0.6 + (i / 8) * 0.2;
+      const wobble = Math.sin(this.t * 1.2 + i * 2.1) * (0.5 + energy * 1.5);
       const x = cx + Math.cos(angle) * orbitR;
       const y = cy + Math.sin(angle) * orbitR + wobble;
-      const color = (i + Math.floor(t * 3)) % 3 === 0 ? palette.accent : palette.light;
-      px(ctx, x, y, 1, 1, rgba(color, 0.28 + energy * 0.68));
-      if (treble > 0.3 && i % 2 === 0) {
-        px(ctx, x - Math.cos(angle) * 3, y - Math.sin(angle) * 3, 1, 1, rgba(palette.accent, treble * 0.55));
+      const color = i % 2 === 0 ? palette.accent : palette.light;
+      px(ctx, x, y, 1, 1, rgba(color, 0.35 + energy * 0.6));
+      if (treble > 0.4 && i % 2 === 0) {
+        px(ctx, x - Math.cos(angle) * 2, y - Math.sin(angle) * 2, 1, 1, rgba(palette.accent, treble * 0.5));
       }
     }
   }
 
   _groundGlow(ctx, cx, cy, r, palette, energy, beat) {
     const gy = cy + r + 8;
-    const glow = 0.08 + energy * 0.16 + beat * 0.12;
+    const glow = 0.04 + energy * 0.14 + beat * 0.18;
     for (let i = 0; i < 4; i += 1) {
-      const rx = r * (0.52 + i * 0.14) + beat * 2;
+      const rx = r * (0.52 + i * 0.14) + beat * 3;
       px(
         ctx,
         cx - rx,
@@ -381,19 +422,20 @@ export class Wheel {
   }
 
   _aura(ctx, cx, cy, r, palette, treble, energy, t) {
-    if (energy < 0.18 && treble < 0.2) return;
-    const outer = r + 5 + treble * 4;
-    for (let i = 0; i < 88; i += 1) {
-      const a = (i / 88) * TAU + t * 0.08;
-      const flicker = Math.abs(Math.sin(i * 2.1 + t * 2.5));
-      if (flicker < 0.79 - energy * 0.24) continue;
+    if (energy < 0.12 && treble < 0.14) return;
+    const outer = r + 5 + treble * 5;
+    for (let i = 0; i < 72; i += 1) {
+      const a = (i / 72) * TAU + this.t * 0.04;
+      const flicker = Math.abs(Math.sin(i * 2.1 + this.t * 1.6));
+      if (flicker < 0.82 - energy * 0.28) continue;
+      const strong = flicker > 0.9 && energy > 0.35;
       px(
         ctx,
         cx + Math.cos(a) * outer,
         cy + Math.sin(a) * outer,
+        strong ? 2 : 1,
         1,
-        1,
-        rgba(palette.accent, 0.12 + flicker * 0.35)
+        rgba(palette.accent, 0.1 + flicker * 0.38)
       );
     }
   }
@@ -409,10 +451,12 @@ export class Wheel {
     const bass = clamp(audio.bass || 0);
     const mid = clamp(audio.mid || 0);
     const treble = clamp(audio.treble || 0);
-    const coreR = r * 0.29 + bass * r * 0.04;
+    const energy = clamp(audio.energy || 0);
+    const beat = clamp(audio.beat || 0);
+    const coreR = r * 0.28 + bass * r * 0.05 + beat * 2;
 
     // Dark socket so the energy orb reads against the landscape.
-    disc(ctx, cx, cy, coreR + 3, palette.bg, 1);
+    disc(ctx, cx, cy, coreR + 4, palette.bg, 1);
     disc(ctx, cx, cy, coreR + 1, palette.deep, 1);
 
     const cell = Math.max(1, Math.round(r / 42));
@@ -420,13 +464,13 @@ export class Wheel {
       for (let x = -coreR; x <= coreR; x += cell) {
         const d = Math.hypot(x, y);
         if (d > coreR) continue;
-        const value = 0.5 + 0.5 * Math.sin(d * 0.42 - t * 3.2 + Math.sin(t * 0.8) * 1.4);
-        if (value < 0.2 - bass * 0.08) continue;
+        const value = 0.5 + 0.5 * Math.sin(d * 0.5 - this.t * 2.2 * (0.4 + energy) + Math.sin(this.t * 0.6) * 1.1);
+        if (value < 0.24 - bass * 0.1) continue;
         if (d > coreR * 0.82 && bayer(x / cell, y / cell) < 0.3) continue;
         const color =
           value < 0.34
             ? palette.deep
-            : value < 0.55
+            : value < 0.56
               ? palette.mid
               : value < 0.78
                 ? palette.light
@@ -435,24 +479,17 @@ export class Wheel {
       }
     }
 
-    // Bright inner seed.
-    const seedR = Math.max(2, coreR * 0.22 + bass * 2);
+    // Bright inner seed punches on beat.
+    const seedR = Math.max(2, coreR * (0.2 + beat * 0.12) + bass * 2.5);
     disc(ctx, cx, cy, seedR, palette.accent, 1);
-    px(ctx, cx - 1, cy - 2 + Math.sin(t * 2) * 1, 1, 1, mix(palette.accent, '#ffffff', 0.7));
+    px(ctx, cx - 1, cy - 2 + Math.sin(this.t * 1.6) * 1, 1, 1, mix(palette.accent, '#ffffff', 0.7));
 
     // Treble sparks around the core.
-    for (let i = 0; i < 16; i += 1) {
-      if (Math.sin(i * 2.7 + t * 4.1) < 0.55 - treble * 0.4) continue;
-      const a = (i / 16) * TAU + t * 0.7;
-      const d = coreR + 4 + mid * 4;
-      px(
-        ctx,
-        cx + Math.cos(a) * d,
-        cy + Math.sin(a) * d,
-        1,
-        1,
-        palette.light
-      );
+    for (let i = 0; i < 12; i += 1) {
+      if (Math.sin(i * 2.7 + this.t * 3.2) < 0.62 - treble * 0.5) continue;
+      const a = (i / 12) * TAU + this.t * 0.5;
+      const d = coreR + 4 + mid * 5;
+      px(ctx, cx + Math.cos(a) * d, cy + Math.sin(a) * d, 1, 1, treble > 0.45 ? palette.accent : palette.light);
     }
   }
 

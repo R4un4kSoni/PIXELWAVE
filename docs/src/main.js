@@ -798,6 +798,7 @@ function updateLyrics() {
 // ------------------------------------------------------------ particles
 
 function emitParticles(audio) {
+  if (!wheelIsActive() || wheel.drive < 0.15) return;
   const palette = state.theme.wheel;
   if (audio.beat > 0.72) {
     if (state.beatArmed) {
@@ -956,11 +957,19 @@ function bindEvents() {
 
 // -------------------------------------------------------------------- boot
 
+function wheelIsActive() {
+  if (state.view !== 'app' || state.paused) return false;
+  if (engine.mode === 'system') return engine.signalLevel > 0.015;
+  if (state.live && state.live.playing) return true;
+  if (engine.mode === 'stream') return engine.signalLevel > 0.015;
+  return false; // sim/demo fallback: no tab connected, no song playing
+}
+
 function renderFrame(dt, now) {
   if (!state.paused) {
     state.audio = engine.update(dt);
     world.update(dt);
-    wheel.update(dt, state.audio);
+    wheel.update(dt, state.audio, { active: wheelIsActive() });
     if (state.view === 'app' && !state.reducedMotion) emitParticles(state.audio);
     particles.update(dt);
   }
