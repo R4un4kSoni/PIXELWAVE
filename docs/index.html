@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="PIXELWAVE — a pixel-art world shaped by the music you are already playing."
+    />
+    <title>PIXELWAVE</title>
+    <link rel="icon" type="image/svg+xml" href="assets/icons/pixelwave.svg" />
+    <link
+      rel="preload"
+      href="assets/fonts/press-start-2p.ttf"
+      as="font"
+      type="font/ttf"
+      crossorigin
+    />
+    <link rel="stylesheet" href="styles/main.css" />
+  </head>
+  <body data-view="landing">
+    <canvas
+      id="scene"
+      width="384"
+      height="216"
+      aria-label="Animated pixel-art landscape"
+    ></canvas>
+    <div class="crt" aria-hidden="true"></div>
+    <div class="vignette" aria-hidden="true"></div>
+
+    <!-- ------------------------------------------------------------------ -->
+    <!-- Title screen                                                       -->
+    <!-- ------------------------------------------------------------------ -->
+    <main id="landing-view" class="view view-landing">
+      <div class="landing-brand">
+        <span class="pixel-dot" aria-hidden="true"></span>
+        <span>Under - <span style="color: #F0CC86;">Riko</span> Studio</span>
+      </div>
+
+      <section class="landing-hero">
+        <h1 class="logo">PIXELWAVE</h1>
+        <p class="tagline">Let the music shape your world.</p>
+        <div class="landing-actions">
+          <button id="visit-btn" class="pixel-button is-primary" type="button">
+            <span class="btn-mark" aria-hidden="true">▶</span>
+            VISIT PIXELWAVE
+          </button>
+          <button id="about-btn" class="pixel-button" type="button">ABOUT</button>
+        </div>
+      </section>
+
+      <footer class="landing-footer">
+        <span>PIXELWAVE · v0.1.0</span>
+        <span class="footer-note">observes playback · never plays music</span>
+      </footer>
+    </main>
+
+    <!-- ------------------------------------------------------------------ -->
+    <!-- Visualizer                                                          -->
+    <!-- ------------------------------------------------------------------ -->
+    <section id="app-view" class="view view-app" hidden>
+      <header class="app-top">
+        <button
+          id="home-btn"
+          class="mini-button"
+          type="button"
+          title="Back to title screen (B)"
+        >
+          ◀ TITLE
+        </button>
+        <div class="app-brand" aria-hidden="true">PIXELWAVE</div>
+        <div id="theme-rail" class="theme-rail" role="group" aria-label="Theme"></div>
+      </header>
+
+      <div id="session-status" class="session-status" role="status" aria-live="polite">
+        <span class="dot" id="session-dot"></span>
+        <span id="session-text">NO MEDIA SESSION</span>
+      </div>
+
+      <aside class="now-playing" aria-label="Now playing" hidden>
+        <div class="np-art-frame">
+          <canvas id="np-art" width="64" height="64" aria-label="Album artwork"></canvas>
+          <img id="np-art-img" alt="" hidden />
+        </div>
+        <div class="np-body">
+          <p class="np-source" id="np-source">SIGNAL · SIMULATED</p>
+          <h2 class="np-title" id="np-title">No media session</h2>
+          <p class="np-artist" id="np-artist">Share a music tab's audio to begin</p>
+          <p class="np-album" id="np-album"></p>
+          <p class="np-meta" id="np-meta" hidden></p>
+          <div class="np-progress" aria-hidden="true"><span id="np-progress"></span></div>
+          <div class="np-times">
+            <span id="np-time">--:--</span>
+            <span id="np-duration">--:--</span>
+          </div>
+        </div>
+      </aside>
+
+      <div id="lyric-strip" class="lyric-strip" hidden>
+        <span class="lyric-mark" aria-hidden="true">♪</span>
+        <div class="lyric-lines">
+          <p class="lyric-current" id="lyric-current"></p>
+          <p class="lyric-next" id="lyric-next"></p>
+        </div>
+      </div>
+
+      <div id="paused-chip" class="paused-chip" hidden>PAUSED</div>
+
+      <div class="hint-bar">
+        <div class="hint-keys" aria-hidden="true">
+          <span><kbd>1</kbd>–<kbd>5</kbd> theme</span>
+          <span><kbd>Ctrl</kbd>+<kbd>/</kbd> keys</span>
+          <span><kbd>Space</kbd> pause</span>
+          <span><kbd>P</kbd> wheel effect</span>
+          <span><kbd>F</kbd> fullscreen</span>
+          <span><kbd>R</kbd> record</span>
+        </div>
+        <div class="hint-buttons">
+          <span id="rec-chip" class="rec-chip" hidden><i></i> REC</span>
+          <button id="pause-btn" class="mini-button" type="button" aria-pressed="false">
+            PAUSE
+          </button>
+          <button id="browser-audio-btn" class="mini-button" type="button" aria-pressed="false">
+            SHARE AUDIO
+          </button>
+          <button
+            id="record-btn"
+            class="mini-button"
+            type="button"
+            title="Record the canvas as a WebM (R)"
+          >
+            REC
+          </button>
+          <button
+            id="fullscreen-btn"
+            class="mini-button"
+            type="button"
+            title="Fullscreen (F)"
+          >
+            FULL
+          </button>
+          <button
+            id="keys-btn"
+            class="mini-button"
+            type="button"
+            title="Keyboard shortcuts (Ctrl + /)"
+          >
+            KEYS
+          </button>
+          <button id="settings-btn" class="mini-button" type="button" title="Visualizer settings">
+            SET
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------------------ -->
+    <!-- About dialog                                                        -->
+    <!-- ------------------------------------------------------------------ -->
+    <div id="about-overlay" class="overlay" hidden>
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="about-title">
+        <button class="close-btn" type="button" data-close="about-overlay" aria-label="Close">
+          ×
+        </button>
+        <p class="dialog-kicker">FIELD NOTES</p>
+        <h2 id="about-title">ABOUT PIXELWAVE</h2>
+        <div class="dialog-body">
+          <p>
+            PIXELWAVE is a pixel-art window into whatever you are already listening
+            to. Share a music tab's audio with your browser and the world will
+            move with its sound.
+          </p>
+          <p class="highlight">It never plays, downloads, or uploads music.</p>
+          <p>
+            Choose a browser tab in the share prompt and turn on its audio.
+            PIXELWAVE only analyzes the audio you choose to share; the browser
+            does not provide desktop track titles through this connection.
+            Sharing can be stopped at any time with STOP AUDIO or in the
+            browser's sharing controls.
+          </p>
+          <p>
+            Tab audio sharing provides sound only, not song details or lyrics.
+            Those details require an optional local media bridge.
+          </p>
+          <div class="about-tags">
+            <span>PIXEL ART</span>
+            <span>SHARED TAB AUDIO</span>
+            <span>NO UPLOAD</span>
+          </div>
+        </div>
+        <button id="about-visit" class="pixel-button is-primary" type="button">
+          VISIT PIXELWAVE
+        </button>
+      </div>
+    </div>
+
+    <div id="settings-overlay" class="overlay" hidden>
+      <div class="dialog dialog-settings" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <button class="close-btn" type="button" data-close="settings-overlay" aria-label="Close">×</button>
+        <p class="dialog-kicker">TUNING</p>
+        <h2 id="settings-title">VISUALIZER SETTINGS</h2>
+        <div class="settings-controls">
+          <label class="setting-row" for="bass-sensitivity">
+            <span><b>Bass response</b><output id="bass-value" for="bass-sensitivity">1.0×</output></span>
+            <input id="bass-sensitivity" type="range" min="0.5" max="2" step="0.1" value="1" />
+          </label>
+          <label class="setting-row" for="treble-sensitivity">
+            <span><b>Treble response</b><output id="treble-value" for="treble-sensitivity">1.0×</output></span>
+            <input id="treble-sensitivity" type="range" min="0.5" max="2" step="0.1" value="1" />
+          </label>
+          <label class="setting-toggle" for="smooth-motion">
+            <input id="smooth-motion" type="checkbox" />
+            <span><b>Smoother motion</b><em>Soften quick changes and flicker</em></span>
+          </label>
+        </div>
+        <div class="settings-actions">
+          <button id="save-image-btn" class="pixel-button" type="button">SAVE IMAGE</button>
+          <button id="clip-btn" class="pixel-button is-primary" type="button">15 SEC CLIP</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ------------------------------------------------------------------ -->
+    <!-- Keyboard shortcuts dialog                                           -->
+    <!-- ------------------------------------------------------------------ -->
+    <div id="keys-overlay" class="overlay" hidden>
+      <div
+        class="dialog dialog-keys"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="keys-title"
+      >
+        <button class="close-btn" type="button" data-close="keys-overlay" aria-label="Close">
+          ×
+        </button>
+        <p class="dialog-kicker">CONTROLS</p>
+        <h2 id="keys-title">KEYBOARD SHORTCUTS</h2>
+        <div class="key-grid">
+          <div class="key-row">
+            <span class="key">
+              <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd><kbd>5</kbd>
+            </span>
+            <span>
+              <b>Theme</b>
+              <em>Sunrise · Sunset · Moon · Evening · Rainy</em>
+            </span>
+          </div>
+          <div class="key-row">
+            <span class="key"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>/</kbd></span>
+            <span>
+              <b>This panel</b>
+              <em>Toggle the shortcut sheet</em>
+            </span>
+          </div>
+          <div class="key-row">
+            <span class="key"><kbd>Esc</kbd></span>
+            <span>
+              <b>Close</b>
+              <em>Dismiss any open panel</em>
+            </span>
+          </div>
+          <div class="key-row">
+            <span class="key"><kbd>Space</kbd></span>
+            <span>
+              <b>Pause</b>
+              <em>Freeze the scene and signal</em>
+            </span>
+          </div>
+          <div class="key-row">
+            <span class="key"><kbd>P</kbd></span>
+            <span>
+              <b>Wheel effect</b>
+              <em>Cycle Orbit, Pulse, Helix, Halo, Cascade, Wave and Gear</em>
+            </span>
+          </div>
+          <div class="key-row">
+            <span class="key"><kbd>F</kbd></span>
+            <span>
+              <b>Fullscreen</b>
+              <em>Fill the display</em>
+            </span>
+          </div>
+          <div class="key-row">
+            <span class="key"><kbd>R</kbd></span>
+            <span>
+              <b>Record</b>
+              <em>Record WebM here or save a 15-second clip in Settings</em>
+            </span>
+          </div>
+          <div class="key-row">
+            <span class="key"><kbd>C</kbd></span>
+            <span>
+              <b>Browser audio</b>
+              <em>Choose a tab and enable audio in the browser prompt</em>
+            </span>
+          </div>
+          <div class="key-row">
+            <span class="key"><kbd>B</kbd></span>
+            <span>
+              <b>Title screen</b>
+              <em>Return to the pixel horizon</em>
+            </span>
+          </div>
+        </div>
+        <p class="dialog-note">
+          Shortcuts pause while you are typing in a field. Theme changes dissolve
+          between palettes and never restart audio monitoring.
+        </p>
+      </div>
+    </div>
+
+
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+    <canvas id="pixel-wipe" width="64" height="36" aria-hidden="true"></canvas>
+
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>

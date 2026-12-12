@@ -1,0 +1,90 @@
+// Sunset — the postcard scene. A big low sun, peach clouds, a dark ridge and a
+// cottage with warm windows.
+
+export default {
+  id: 'sunset',
+  name: 'Sunset',
+  key: '2',
+  blurb: 'the long golden hour',
+  seed: 202,
+  ui: {
+    accent: '#ffb46b',
+    accent2: '#e47f61',
+    ink: '#ffe9c9',
+    panel: '#160f10',
+    line: '#4d342e',
+  },
+  sky: ['#30385f', '#4d4c6a', '#9a5b5c', '#e78556', '#f7b46e'],
+  horizon: 130,
+  celestial: {
+    type: 'sun',
+    x: 292,
+    y: 124,
+    r: 30,
+    color: '#ffd98e',
+    glow: '#ff8f4d',
+    alpha: 0.95,
+  },
+  clouds: {
+    count: 6,
+    color: '#f2a08a',
+    shade: '#9f5c62',
+    speed: 0.9,
+    yMin: 24,
+    yMax: 92,
+    scale: 1.0,
+  },
+  stars: { count: 0 },
+  mountains: [
+    {
+      color: '#6a5a6f',
+      shade: '#57485e',
+      snow: '#d9bfb8',
+      peaks: [
+        [0, 130], [32, 104], [62, 124], [102, 92], [138, 121],
+        [180, 99], [218, 124], [258, 96], [300, 119], [340, 101],
+        [370, 123], [384, 130],
+      ],
+    },
+    {
+      color: '#3e313f',
+      shade: '#2d2430',
+      peaks: [
+        [0, 130], [46, 113], [86, 126], [128, 105], [166, 128],
+        [210, 111], [252, 128], [294, 108], [332, 126], [366, 114],
+        [384, 130],
+      ],
+    },
+  ],
+  hills: [
+    { color: '#354a3c', light: '#566b47', y: 142, amp: 6, freq: 1.1 },
+    { color: '#24382e', light: '#3d5540', y: 156, amp: 10, freq: 1.7 },
+  ],
+  ground: {
+    base: '#1f3129',
+    light: '#3c5742',
+    dark: '#14221c',
+    dirt: '#6d533b',
+  },
+  trees: { color: '#1c332b', dark: '#12241e', count: 13 },
+  house: {
+    body: '#dcc09b',
+    shade: '#b89572',
+    roof: '#9c4a44',
+    roofDark: '#743331',
+    window: '#ffd98e',
+    glow: '#ffb45c',
+    door: '#684334',
+    trim: '#6f4d39',
+  },
+  wheel: {
+    bg: '#3a2f43',
+    deep: '#6e4b5d',
+    mid: '#c9705a',
+    light: '#f2a25f',
+    accent: '#ffe0a0',
+  },
+  dais: { stone: '#5f5b58', light: '#81796f', dark: '#413d3b' },
+  weather: { rain: 0, fireflies: 2, birds: 3, town: false, shooting: false },
+  flowers: 24,
+};

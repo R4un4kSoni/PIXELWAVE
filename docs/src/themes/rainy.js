@@ -1,0 +1,81 @@
+// Rainy — overcast grey-blue, wet ground, puddles, and a warm cottage.
+
+export default {
+  id: 'rainy',
+  name: 'Rainy',
+  key: '5',
+  blurb: 'a quiet storm at the window',
+  seed: 505,
+  ui: {
+    accent: '#ffd08a',
+    accent2: '#9fc3c4',
+    ink: '#e6efee',
+    panel: '#0d1417',
+    line: '#32454b',
+  },
+  sky: ['#38444f', '#46545f', '#58676f', '#6f7d82', '#879296'],
+  horizon: 130,
+  celestial: null,
+  clouds: {
+    count: 9,
+    color: '#6f7d84',
+    shade: '#4f5b63',
+    speed: 1.7,
+    yMin: 8,
+    yMax: 76,
+    scale: 1.35,
+  },
+  stars: { count: 0 },
+  mountains: [
+    {
+      color: '#59656c',
+      shade: '#4a565c',
+      snow: '#9aa7aa',
+      peaks: [
+        [0, 130], [30, 106], [62, 125], [102, 95], [140, 122],
+        [182, 101], [220, 124], [262, 98], [302, 121], [342, 104],
+        [372, 124], [384, 130],
+      ],
+    },
+    {
+      color: '#414d54',
+      shade: '#354147',
+      peaks: [
+        [0, 130], [44, 114], [84, 127], [126, 107], [166, 128],
+        [208, 111], [250, 128], [292, 109], [330, 127], [364, 115],
+        [384, 130],
+      ],
+    },
+  ],
+  hills: [
+    { color: '#33473f', light: '#4a6254', y: 142, amp: 6, freq: 1.2 },
+    { color: '#23342d', light: '#354c40', y: 156, amp: 9, freq: 1.75 },
+  ],
+  ground: {
+    base: '#1b2a26',
+    light: '#375247',
+    dark: '#101b18',
+    dirt: '#5e4f42',
+  },
+  trees: { color: '#1b3028', dark: '#12211c', count: 15 },
+  house: {
+    body: '#b7a68e',
+    shade: '#94826d',
+    roof: '#7a443f',
+    roofDark: '#57312f',
+    window: '#ffd27a',
+    glow: '#ffb45c',
+    door: '#4e3a2f',
+    trim: '#594535',
+  },
+  wheel: {
+    bg: '#1f2c31',
+    deep: '#34494e',
+    mid: '#5f8287',
+    light: '#a9c7c7',
+    accent: '#ffd08a',
+  },
+  dais: { stone: '#454d4c', light: '#5f6a68', dark: '#2c3433' },
+  weather: { rain: 1, fireflies: 0, birds: 0, town: false, shooting: false },
+  flowers: 10,
+};
